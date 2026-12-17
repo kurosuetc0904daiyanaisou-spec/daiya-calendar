@@ -1,0 +1,3258 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>現場・番割・経理 | ダイヤ内装</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,0" rel="stylesheet" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // Tailwind theme configuration for consistent typography and surface tokens
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Inter"', '"Noto Sans JP"', 'sans-serif'] },
+          colors: {
+            surface: '#F8FAFC',
+            gblue: { 50: '#e8f0fe', 500: '#1a73e8', 600: '#1765cc', 700: '#1557b0' },
+            ggray: { 50: '#f8fafc', 100: '#f1f5f9', 200: '#e2e8f0', 300: '#cbd5e1', 400: '#94a3b8', 500: '#64748b', 700: '#334155', 900: '#0f172a' }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { --bg-surface: #F8FAFC; --scrollbar-thumb: #cbd5e1; }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; padding: 0; background: var(--bg-surface); overscroll-behavior-y: none; }
+    .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20; vertical-align: middle; line-height: 1; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: 4px; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Editable banwari dot prevents native scrolling during touch drag */
+    .touch-dot { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    /* Read-only dot allows vertical scrolling for field staff */
+    .touch-dot-readonly { touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+    /* Locks vertical scroll during active banwari touch interaction */
+    .scroll-locked { overflow-y: hidden !important; touch-action: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-ggray-900 font-sans h-full flex flex-col overflow-hidden select-none">
+
+  <!-- ========================================== -->
+  <!-- 共通固定ヘッダー                           -->
+  <!-- ========================================== -->
+  <header class="bg-white border-b border-ggray-200 px-3 sm:px-4 py-2 shrink-0 z-30">
+    <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+        <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-lg bg-ggray-900 text-white text-xs font-extrabold tracking-tight shrink-0">
+          現場・番割・経理
+        </span>
+        <button type="button" onclick="App.goToday()"
+          class="px-3 py-1.5 min-h-[36px] text-xs sm:text-sm font-extrabold text-ggray-900 bg-white hover:bg-ggray-100 border border-ggray-300 rounded-xl shadow-2xs transition shrink-0">
+          今日
+        </button>
+        <h1 id="currentMonthLabel" class="text-base sm:text-lg font-extrabold text-ggray-900 tracking-tight truncate">
+          2026年 12月
+        </h1>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <!-- 3権限ロール切替セレクタ -->
+        <label class="flex items-center gap-1 bg-ggray-100 hover:bg-ggray-200/80 border border-ggray-300 rounded-xl px-2 py-1 min-h-[38px] cursor-pointer transition">
+          <span class="material-symbols-outlined text-[16px] text-ggray-700 shrink-0">admin_panel_settings</span>
+          <select id="roleSwitcherSelect" onchange="App.setRole(this.value)" aria-label="権限ロール切替"
+            class="bg-transparent text-xs font-extrabold text-ggray-900 focus:outline-none cursor-pointer pr-0.5">
+            <option value="admin">① 管理者</option>
+            <option value="manager">② 現場管理</option>
+            <option value="staff">③ 現場スタッフ</option>
+          </select>
+        </label>
+
+        <button type="button" id="headerImportBtn" onclick="Modals.openImport()"
+          class="px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-extrabold text-sky-900 bg-sky-50 hover:bg-sky-100 border border-sky-300 rounded-xl flex items-center gap-1 shadow-2xs transition">
+          <span class="material-symbols-outlined text-[18px] text-sky-700">upload_file</span>
+          <span>取込</span>
+        </button>
+        <button type="button" id="headerMembersBtn" onclick="App.switchView('members')"
+          class="px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-extrabold text-ggray-700 bg-ggray-100 hover:bg-ggray-200 border border-ggray-300 rounded-xl flex items-center gap-1 transition">
+          <span class="material-symbols-outlined text-[18px] text-ggray-700">group</span>
+          <span>メンバー</span>
+        </button>
+        <button type="button" id="headerBackCalBtn" onclick="App.switchView('calendar')"
+          class="hidden px-3 py-1.5 min-h-[38px] text-xs sm:text-sm font-extrabold text-white bg-gblue-500 hover:bg-gblue-600 rounded-xl flex items-center gap-1 shadow-2xs transition">
+          <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+          <span>戻る</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 3画面切替ナビゲーションバー -->
+    <nav id="modeTabsBar" class="max-w-6xl mx-auto mt-2 grid grid-cols-3 gap-1 bg-ggray-100 p-1 rounded-xl border border-ggray-200">
+      <button type="button" id="tabBtnCalendar" onclick="App.switchView('calendar')"
+        class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 bg-white text-gblue-600 shadow-2xs">
+        <span class="material-symbols-outlined text-[17px]">calendar_month</span>
+        <span>月間カレンダー</span>
+      </button>
+      <button type="button" id="tabBtnBanwari" onclick="App.switchView('banwari')"
+        class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 text-ggray-600 hover:text-ggray-900">
+        <span class="material-symbols-outlined text-[17px]">assignment_ind</span>
+        <span>番割編集</span>
+      </button>
+      <button type="button" id="tabBtnBilling" onclick="App.switchView('billing')"
+        class="py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 text-ggray-600 hover:text-ggray-900">
+        <span class="material-symbols-outlined text-[17px]">receipt_long</span>
+        <span>経理管理</span>
+      </button>
+    </nav>
+  </header>
+
+  <!-- ========================================== -->
+  <!-- 画面1：月間カレンダー（1ヶ月単位縦連続）     -->
+  <!-- ========================================== -->
+  <main id="calendarView" class="flex-1 flex flex-col overflow-hidden bg-white">
+    <div id="calWeekdayHeader" class="grid grid-cols-7 border-b border-ggray-200 bg-ggray-50 shrink-0"></div>
+    <div id="calendarScrollContainer" class="flex-1 overflow-y-auto overscroll-y-contain relative">
+      <div class="p-2 text-center border-b border-ggray-100">
+        <button type="button" onclick="CalendarView.loadMoreMonths(-6)" class="text-xs font-bold text-gblue-600 hover:underline py-1">
+          ▲ 前の6ヶ月を読み込む
+        </button>
+      </div>
+      <div id="calendarStream"></div>
+      <div class="p-3 text-center">
+        <button type="button" onclick="CalendarView.loadMoreMonths(6)" class="text-xs font-bold text-gblue-600 hover:underline py-1">
+          ▼ 次の6ヶ月を読み込む
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================== -->
+  <!-- 画面2：番割編集（1ヶ月表示＋パレット）     -->
+  <!-- ========================================== -->
+  <section id="banwariView" class="hidden flex-1 flex-col overflow-hidden bg-white">
+    <div class="bg-ggray-50 border-b border-ggray-200 px-3 py-1.5 shrink-0">
+      <div class="max-w-6xl mx-auto flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span id="banwariRangeLabel" class="text-xs font-extrabold text-ggray-800">2026年 12月（1ヶ月表示）</span>
+          <button type="button" onclick="App.goToday()"
+            class="px-2 py-0.5 text-[10px] font-extrabold text-gblue-600 bg-white hover:bg-blue-50 border border-blue-200 rounded-md transition">
+            今月へ
+          </button>
+        </div>
+        <span id="banwariHelpText" class="text-[10px] sm:text-[11px] font-bold text-ggray-500">ドラッグ配置 / タップ解除 / 長押し人工編集</span>
+      </div>
+      <!-- 班（チーム）分散フィルタ -->
+      <div id="banwariTeamFilterBar" class="hidden max-w-6xl mx-auto mt-1.5 flex items-center gap-1 overflow-x-auto no-scrollbar"></div>
+      <!-- メンバーパレット -->
+      <div id="banwariPalette" class="max-w-6xl mx-auto mt-1.5 flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+    </div>
+
+    <div id="banwariWeekdayHeader" class="grid grid-cols-7 border-b border-ggray-200 bg-white shrink-0"></div>
+    <div id="banwariScrollContainer" class="flex-1 overflow-y-auto overscroll-y-contain relative">
+      <div class="p-2 text-center border-b border-ggray-100">
+        <button type="button" onclick="BanwariView.loadMoreMonths(-6)" class="text-xs font-bold text-gblue-600 hover:underline py-1">
+          ▲ 前の6ヶ月を読み込む
+        </button>
+      </div>
+      <div id="banwariStream"></div>
+      <div class="p-3 text-center">
+        <button type="button" onclick="BanwariView.loadMoreMonths(6)" class="text-xs font-bold text-gblue-600 hover:underline py-1">
+          ▼ 次の6ヶ月を読み込む
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- 画面3：経理管理（金額なし・4ステータス）   -->
+  <!-- ========================================== -->
+  <section id="billingView" class="hidden flex-1 flex-col overflow-hidden bg-surface">
+    <div class="bg-white border-b border-ggray-200 px-3 sm:px-4 py-3 shrink-0 space-y-2.5">
+      <div class="max-w-4xl mx-auto flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-ggray-900">経理管理（現場案件）</h2>
+          <p class="text-[11px] text-ggray-500">未請求・交渉中・請求済・入金済のステータス管理</p>
+        </div>
+        <div class="flex items-center gap-1 bg-ggray-100 p-1 rounded-xl text-xs font-bold">
+          <button type="button" id="billPeriodAll" onclick="AccountingView.setPeriodFilter('all')" class="px-2.5 py-1 rounded-lg bg-white text-gblue-600 shadow-2xs">全期間</button>
+          <button type="button" id="billPeriodMonth" onclick="AccountingView.setPeriodFilter('month')" class="px-2.5 py-1 rounded-lg text-ggray-600">表示月</button>
+          <button type="button" id="billPeriodOpen" onclick="AccountingView.setPeriodFilter('open')" class="px-2.5 py-1 rounded-lg text-ggray-600">未完了のみ</button>
+        </div>
+      </div>
+      <div id="billingSummaryCards" class="max-w-4xl mx-auto grid grid-cols-4 gap-1.5 sm:gap-2"></div>
+    </div>
+    <div id="billingListContainer" class="flex-1 overflow-y-auto p-3 sm:p-4 max-w-4xl w-full mx-auto space-y-2.5"></div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- 画面4：スタッフ・班管理 & バックアップ/同期 -->
+  <!-- ========================================== -->
+  <section id="membersView" class="hidden flex-1 overflow-y-auto bg-surface p-3 sm:p-4 space-y-4">
+    <div class="max-w-xl mx-auto bg-white rounded-2xl border border-ggray-200 shadow-2xs p-4 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base font-extrabold text-ggray-900">メンバー・班管理</h2>
+          <p class="text-xs text-ggray-500 mt-0.5">番割パレット・カレンダーに表示する担当スタッフと班を管理します。</p>
+        </div>
+        <span id="memberCountBadge" class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-ggray-100 text-ggray-700">0名</span>
+      </div>
+
+      <div id="memberAddFormBox" class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+        <input type="text" id="newMemberName" placeholder="名前（例：佐藤）" maxlength="10"
+          class="sm:col-span-5 px-3 py-2 text-sm border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+        <input type="text" id="newMemberTeam" placeholder="班・グループ（例：1班）" maxlength="10"
+          class="sm:col-span-3 px-3 py-2 text-xs sm:text-sm border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+        <select id="newMemberColor" class="sm:col-span-2 px-2 py-2 text-xs sm:text-sm font-bold border border-ggray-300 rounded-xl bg-white">
+          <option value="red">赤</option>
+          <option value="blue">青</option>
+          <option value="green">緑</option>
+          <option value="gray">グレー</option>
+          <option value="brown">ブラウン</option>
+          <option value="purple">紫</option>
+          <option value="teal">青緑</option>
+          <option value="orange">橙</option>
+        </select>
+        <button type="button" onclick="Modals.addMember()"
+          class="sm:col-span-2 px-3 py-2 text-xs sm:text-sm font-extrabold text-white bg-gblue-500 hover:bg-gblue-600 rounded-xl shrink-0">
+          追加
+        </button>
+      </div>
+
+      <div id="membersListContainer" class="space-y-2"></div>
+    </div>
+
+    <!-- クラウド接続・ログイン画面の再表示＆データバックアップ／同期 -->
+    <div id="syncBackupCard" class="max-w-xl mx-auto bg-white rounded-2xl border border-ggray-200 shadow-2xs p-4 space-y-3">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-extrabold text-ggray-900">クラウド同期・バックアップ／ウィジェット連携</h3>
+          <p class="text-[11px] text-ggray-500">Supabase接続設定・ログイン切替・JSONバックアップ・同期用スナップショット出力</p>
+        </div>
+        <span id="syncLastUpdatedBadge" class="text-[10px] font-bold text-ggray-500">ローカル保存済</span>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="CloudAuth.openConfigModal()"
+          class="py-2 px-2.5 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-xs font-extrabold text-emerald-900 flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">cloud_sync</span>
+          <span>Supabase設定</span>
+        </button>
+        <button type="button" onclick="CloudAuth.showAuthGate()"
+          class="py-2 px-2.5 rounded-xl border border-ggray-300 bg-ggray-50 hover:bg-ggray-100 text-xs font-extrabold text-ggray-800 flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">login</span>
+          <span>ログイン画面</span>
+        </button>
+        <button type="button" onclick="CloudAuth.signOut(true)"
+          class="py-2 px-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-extrabold text-rose-800 flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">logout</span>
+          <span>ログアウト</span>
+        </button>
+      </div>
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="SyncAdapter.downloadBackupJson()"
+          class="py-2 px-2.5 rounded-xl border border-ggray-300 bg-ggray-50 hover:bg-ggray-100 text-xs font-extrabold text-ggray-800 flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">download</span>
+          <span>JSON保存</span>
+        </button>
+        <label class="py-2 px-2.5 rounded-xl border border-ggray-300 bg-ggray-50 hover:bg-ggray-100 text-xs font-extrabold text-ggray-800 flex items-center justify-center gap-1 cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">upload</span>
+          <span>JSON復元</span>
+          <input type="file" accept=".json,application/json" onchange="SyncAdapter.restoreBackupJson(event)" class="hidden">
+        </label>
+        <button type="button" onclick="SyncAdapter.copyWidgetSnapshot()"
+          class="py-2 px-2.5 rounded-xl border border-sky-300 bg-sky-50 hover:bg-sky-100 text-xs font-extrabold text-sky-900 flex items-center justify-center gap-1">
+          <span class="material-symbols-outlined text-[16px]">widgets</span>
+          <span>同期用出力</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================== -->
+  <!-- モーダル1：予定追加・編集・完了報告・資料   -->
+  <!-- ========================================== -->
+  <div id="eventModal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] hidden items-center justify-center z-50 p-3 sm:p-4" onclick="Modals.closeEvent()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] flex flex-col overflow-hidden border border-ggray-200" onclick="event.stopPropagation()">
+      <div class="px-4 py-3 border-b border-ggray-200 flex items-center justify-between shrink-0">
+        <h3 id="eventModalTitle" class="text-base font-extrabold text-ggray-900">予定を編集</h3>
+        <button type="button" onclick="Modals.closeEvent()" class="w-9 h-9 rounded-full hover:bg-ggray-100 flex items-center justify-center text-ggray-600">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <form id="eventForm" onsubmit="Modals.saveEvent(event)" class="p-4 space-y-3.5 overflow-y-auto flex-1">
+        <input type="hidden" id="eventId">
+        <input type="hidden" id="eventCategory" value="cyan">
+
+        <div>
+          <label class="block text-xs font-extrabold text-ggray-700 mb-1">予定種別</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" id="catBtn_cyan" onclick="Modals.selectCategory('cyan')" class="py-2 px-2 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span class="w-3 h-3 rounded-full bg-sky-600"></span><span>現場</span>
+            </button>
+            <button type="button" id="catBtn_magenta" onclick="Modals.selectCategory('magenta')" class="py-2 px-2 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span class="w-3 h-3 rounded-full bg-pink-600"></span><span>手直し</span>
+            </button>
+            <button type="button" id="catBtn_yellow" onclick="Modals.selectCategory('yellow')" class="py-2 px-2 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition">
+              <span class="w-3 h-3 rounded-full bg-amber-500"></span><span>その他</span>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="eventTitleInput" class="block text-xs font-extrabold text-ggray-700 mb-1">予定名・現場名</label>
+          <input type="text" id="eventTitleInput" required placeholder="例：三軒茶屋（エイムズ）床面40㎡ 天壁水回りCF巾木"
+            class="w-full px-3 py-2 text-sm font-bold border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="eventStartDate" class="block text-xs font-extrabold text-ggray-700 mb-1">開始日</label>
+            <input type="date" id="eventStartDate" required onchange="Modals.refreshGenbaWorkloadSummary()"
+              class="w-full px-3 py-2 text-xs sm:text-sm border border-ggray-300 rounded-xl">
+          </div>
+          <div>
+            <label for="eventEndDate" class="block text-xs font-extrabold text-ggray-700 mb-1">終了日</label>
+            <input type="date" id="eventEndDate" required onchange="Modals.refreshGenbaWorkloadSummary()"
+              class="w-full px-3 py-2 text-xs sm:text-sm border border-ggray-300 rounded-xl">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-ggray-700 mb-1">担当メンバー（全日程一括切替）</label>
+          <div id="eventMemberCheckboxes" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 現場（シアン）専用機能：完了報告・現場資料・人工自動計算 -->
+        <div id="genbaOnlySection" class="bg-sky-50/70 border border-sky-200 rounded-2xl p-3 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-sky-950 flex items-center gap-1">
+              <span class="material-symbols-outlined text-[16px] text-sky-700">engineering</span>
+              現場専用メニュー
+            </span>
+            <span id="genbaAutoWorkloadBadge" class="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-white text-sky-900 border border-sky-300">
+              合計 0 人工
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="Modals.toggleGenbaPanel('completion')"
+              class="py-2 px-3 rounded-xl bg-white hover:bg-sky-100/70 border border-sky-300 text-xs font-extrabold text-sky-950 flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">task_alt</span>
+              <span>完了報告（糊付け量）</span>
+            </button>
+            <button type="button" onclick="Modals.toggleGenbaPanel('docs')"
+              class="py-2 px-3 rounded-xl bg-white hover:bg-sky-100/70 border border-sky-300 text-xs font-extrabold text-sky-950 flex items-center justify-center gap-1">
+              <span class="material-symbols-outlined text-[16px]">folder_open</span>
+              <span>現場資料（<span id="docCountBadge">0</span>）</span>
+            </button>
+          </div>
+
+          <div id="panelCompletion" class="hidden bg-white rounded-xl p-3 border border-sky-200 space-y-2">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-bold text-ggray-600">自動計算人工：</span>
+              <span id="panelCompletionWorkloadText" class="font-extrabold text-sky-900">0 人工</span>
+            </div>
+            <div>
+              <label for="glueAmountInput" class="block text-xs font-extrabold text-ggray-700 mb-1">糊付け量</label>
+              <input type="text" id="glueAmountInput" placeholder="例：ルーアマイルド 2缶 / 18kg"
+                class="w-full px-3 py-1.5 text-xs sm:text-sm border border-ggray-300 rounded-lg">
+            </div>
+          </div>
+
+          <div id="panelDocs" class="hidden bg-white rounded-xl p-3 border border-sky-200 space-y-2">
+            <label class="flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl border border-dashed border-sky-400 bg-sky-50/50 text-xs font-extrabold text-sky-900 cursor-pointer hover:bg-sky-100/60">
+              <span class="material-symbols-outlined text-[17px]">attach_file</span>
+              <span>現場資料・図面を追加</span>
+              <input type="file" multiple onchange="Modals.handleDocUpload(event)" class="hidden">
+            </label>
+            <div id="docListContainer" class="space-y-1.5 max-h-32 overflow-y-auto"></div>
+          </div>
+        </div>
+
+        <div>
+          <label for="eventMemoInput" class="block text-xs font-extrabold text-ggray-700 mb-1">メモ・備考</label>
+          <textarea id="eventMemoInput" rows="2" placeholder="鍵番号・搬入経路・注意事項など"
+            class="w-full px-3 py-2 text-xs sm:text-sm border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none"></textarea>
+        </div>
+
+        <div class="pt-1 flex items-center justify-between gap-2">
+          <button type="button" id="deleteEventBtn" onclick="Modals.deleteEvent()"
+            class="hidden px-3.5 py-2 text-xs font-extrabold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl">
+            削除
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button type="button" onclick="Modals.closeEvent()" class="px-4 py-2 text-xs sm:text-sm font-bold text-ggray-600 hover:bg-ggray-100 rounded-xl">キャンセル</button>
+            <button type="submit" id="saveEventSubmitBtn" class="px-5 py-2 text-xs sm:text-sm font-extrabold text-white bg-gblue-500 hover:bg-gblue-600 rounded-xl shadow-2xs">保存</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- モーダル2：長押し人工編集（0.5 / 1 / 1.5 / 2） -->
+  <!-- ========================================== -->
+  <div id="workloadModal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] hidden items-center justify-center z-[65] p-4" onclick="Modals.closeWorkload()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xs p-4 space-y-3 border border-ggray-200" onclick="event.stopPropagation()">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-ggray-900">人工数を変更</h3>
+        <button type="button" onclick="Modals.closeWorkload()" class="w-8 h-8 rounded-full hover:bg-ggray-100 flex items-center justify-center text-ggray-500">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+      <div id="workloadModalInfo" class="text-xs text-ggray-600 bg-ggray-50 p-2.5 rounded-xl border border-ggray-200"></div>
+      <div id="workloadChoiceButtons" class="grid grid-cols-2 gap-2"></div>
+      <button type="button" onclick="Modals.removeAssignedDot()"
+        class="w-full py-2 text-xs font-extrabold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl">
+        この日の配置を解除
+      </button>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- モーダル3：案件一括取込（2ルート整理＆☑確認） -->
+  <!-- ========================================== -->
+  <div id="importModal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] hidden items-center justify-center z-[68] p-3 sm:p-4" onclick="Modals.closeImport()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden border border-ggray-200" onclick="event.stopPropagation()">
+      <div class="px-4 sm:px-5 py-3 bg-sky-50/90 border-b border-sky-200 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="material-symbols-outlined text-[20px] text-sky-700 shrink-0">upload_file</span>
+          <span class="text-sm sm:text-base font-extrabold text-sky-950 truncate">案件一括取込（☑確認して反映）</span>
+        </div>
+        <button type="button" onclick="Modals.closeImport()" class="w-9 h-9 rounded-full hover:bg-sky-200/60 text-sky-900 flex items-center justify-center transition shrink-0">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+
+      <div class="p-4 space-y-3.5 overflow-y-auto flex-1">
+        <!-- ルート1：Gmailワンタップ自動抽出 -->
+        <div class="bg-red-50/50 border border-red-200 rounded-2xl p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-600 text-white shrink-0">ルート1</span>
+              <span class="text-xs sm:text-sm font-extrabold text-ggray-900 truncate">Gmailから案件を自動抽出</span>
+            </div>
+            <button type="button" onclick="Importer.toggleGmailConfig()"
+              class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-ggray-700 bg-white hover:bg-ggray-100 border border-ggray-300 flex items-center gap-1 shrink-0">
+              <span class="material-symbols-outlined text-[14px]">settings</span>
+              <span>API設定</span>
+            </button>
+          </div>
+          <p class="text-[11px] text-ggray-600 leading-relaxed">
+            ボタンを押すだけでGmailの案件メールから元請け（ボルテックス／セイワビルマスター／エイムズ／その他）を判別し、「<strong class="text-ggray-800">現場名（元請け名）床面〇〇㎡ 施工略称</strong>」へ自動整形します。
+          </p>
+          <button type="button" id="gmailAutoImportBtn" onclick="Importer.autoExtractFromGmail()"
+            class="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold text-white bg-red-600 hover:bg-red-700 shadow-2xs transition flex items-center justify-center gap-2">
+            <span class="material-symbols-outlined text-[18px]">mail</span>
+            <span id="gmailAutoImportBtnLabel">Gmail取り込み</span>
+          </button>
+
+          <div id="gmailApiConfigBox" class="hidden pt-2 border-t border-red-200/80 space-y-2">
+            <label for="gmailClientIdInput" class="block text-[11px] font-bold text-ggray-700">
+              Google OAuth Client ID（未設定時はサンプルメールで即時テスト可能）
+            </label>
+            <div class="flex gap-2">
+              <input type="text" id="gmailClientIdInput" placeholder="xxxx.apps.googleusercontent.com"
+                class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-ggray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:outline-none">
+              <button type="button" onclick="Importer.saveGmailClientId()"
+                class="px-3 py-1.5 text-xs font-extrabold text-white bg-ggray-800 hover:bg-ggray-900 rounded-lg shrink-0">
+                保存
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- ルート2：画面共有等のプロンプト入力欄 -->
+        <div class="bg-sky-50/50 border border-sky-200 rounded-2xl p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-sky-700 text-white shrink-0">ルート2</span>
+              <span class="text-xs sm:text-sm font-extrabold text-ggray-900 truncate">画面共有等のプロンプト入力欄</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="Importer.copyPrompt()"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-sky-900 bg-white hover:bg-sky-100 border border-sky-300 flex items-center gap-1">
+                <span class="material-symbols-outlined text-[14px]">content_copy</span>
+                <span>プロンプトコピー</span>
+              </button>
+              <button type="button" onclick="Importer.loadSample()"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-ggray-700 bg-white hover:bg-ggray-100 border border-ggray-300">
+                サンプル
+              </button>
+              <button type="button" onclick="Importer.clearScreenRoute()"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-bold text-ggray-600 bg-white hover:bg-ggray-100 border border-ggray-300">
+                クリア
+              </button>
+            </div>
+          </div>
+          <textarea id="importScreenInput" rows="3" oninput="Importer.parseScreenInput(false)"
+            placeholder="画面共有で抽出したJSONまたは案件テキストを貼り付けてください。自動で「現場名（元請け名）床面〇〇㎡ 施工略称」に整形されます。"
+            class="w-full px-3 py-2 text-xs font-mono bg-white border border-ggray-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:outline-none"></textarea>
+        </div>
+
+        <!-- ☑ 確認リスト -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs sm:text-sm font-extrabold text-ggray-900">取込候補の確認</span>
+              <span id="importCandidateCountBadge" class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-ggray-100 text-ggray-700">0件</span>
+            </div>
+            <button type="button" id="toggleAllImportBtn" onclick="Importer.toggleAll()"
+              class="hidden text-xs font-bold text-gblue-600 hover:underline">
+              全選択 / 全解除
+            </button>
+          </div>
+          <div id="importCandidatesList" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 bg-ggray-50 border-t border-ggray-200 flex items-center justify-end gap-2 shrink-0">
+        <button type="button" onclick="Modals.closeImport()"
+          class="px-4 py-2 text-xs sm:text-sm font-bold text-ggray-700 hover:bg-ggray-200/70 rounded-xl transition">
+          閉じる
+        </button>
+        <button type="button" id="confirmImportBtn" onclick="Importer.applySelected()" disabled
+          class="px-4 py-2 text-xs sm:text-sm font-extrabold text-white bg-gblue-500 hover:bg-gblue-600 disabled:bg-ggray-300 disabled:cursor-not-allowed rounded-xl shadow-2xs transition flex items-center gap-1.5">
+          <span class="material-symbols-outlined text-[18px]">check_circle</span>
+          <span id="confirmImportBtnLabel">チェックした予定をカレンダーに反映（0件）</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- トースト通知                               -->
+  <!-- ========================================== -->
+  <div id="toastNotification" class="fixed bottom-5 left-1/2 -translate-x-1/2 bg-ggray-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-full shadow-xl hidden items-center gap-2 z-[80] max-w-[90vw]">
+    <span class="material-symbols-outlined text-emerald-400 text-[18px] shrink-0">check_circle</span>
+    <span id="toastMessage" class="truncate">通知メッセージ</span>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- ログイン＆利用権限ゲート（Supabase Auth + デモ切替） -->
+  <!-- ========================================== -->
+  <div id="authGateModal" class="fixed inset-0 bg-ggray-900/75 backdrop-blur-xs hidden items-center justify-center z-[90] p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-ggray-200" onclick="event.stopPropagation()">
+      <div class="px-5 py-4 bg-ggray-900 text-white flex items-center justify-between">
+        <div>
+          <div class="text-[11px] font-bold text-sky-300 tracking-wider">ダイヤ内装 業務管理クラウド</div>
+          <h2 class="text-base font-extrabold mt-0.5">ログイン・利用権限確認</h2>
+        </div>
+        <span id="authModeBadge" class="px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-amber-400/20 text-amber-200 border border-amber-400/40">
+          ローカル/デモ待機
+        </span>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div id="authStatusBanner" class="text-xs bg-sky-50 border border-sky-200 text-sky-950 rounded-xl p-3 leading-relaxed">
+          Supabase未設定でも<strong>ローカル／デモ利用</strong>で今すぐ全機能を確認できます。Supabase設定後はメール・パスワードでログインし、<code>profiles</code> の権限ロール（管理者／現場管理／現場スタッフ）を自動適用します。
+        </div>
+
+        <form id="supabaseLoginForm" onsubmit="CloudAuth.signInWithPassword(event)" class="space-y-3">
+          <div>
+            <label for="loginEmailInput" class="block text-xs font-extrabold text-ggray-700 mb-1">メールアドレス</label>
+            <input type="email" id="loginEmailInput" placeholder="admin@daiya-naisou.example.jp" autocomplete="email"
+              class="w-full px-3 py-2 text-sm border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+          </div>
+          <div>
+            <label for="loginPasswordInput" class="block text-xs font-extrabold text-ggray-700 mb-1">パスワード</label>
+            <input type="password" id="loginPasswordInput" placeholder="••••••••" autocomplete="current-password"
+              class="w-full px-3 py-2 text-sm border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="submit" id="supabaseLoginBtn"
+              class="flex-1 py-2.5 px-4 text-xs sm:text-sm font-extrabold text-white bg-gblue-500 hover:bg-gblue-600 rounded-xl shadow-2xs transition flex items-center justify-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px]">login</span>
+              <span>Supabaseでログイン</span>
+            </button>
+            <button type="button" onclick="CloudAuth.openConfigModal()"
+              class="py-2.5 px-3 text-xs font-extrabold text-ggray-800 bg-ggray-100 hover:bg-ggray-200 border border-ggray-300 rounded-xl transition shrink-0">
+              接続設定
+            </button>
+          </div>
+        </form>
+
+        <div class="pt-2 border-t border-ggray-200 space-y-2">
+          <div class="text-[11px] font-extrabold text-ggray-600">Supabase未設定・検証用：ロールを選んで開始</div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" onclick="CloudAuth.enterLocalDemo('admin')"
+              class="py-2 px-2 rounded-xl border border-ggray-300 bg-ggray-50 hover:bg-ggray-100 text-xs font-extrabold text-ggray-900">
+              ① 管理者
+            </button>
+            <button type="button" onclick="CloudAuth.enterLocalDemo('manager')"
+              class="py-2 px-2 rounded-xl border border-ggray-300 bg-ggray-50 hover:bg-ggray-100 text-xs font-extrabold text-ggray-900">
+              ② 現場管理
+            </button>
+            <button type="button" onclick="CloudAuth.enterLocalDemo('staff')"
+              class="py-2 px-2 rounded-xl border border-ggray-300 bg-ggray-50 hover:bg-ggray-100 text-xs font-extrabold text-ggray-900">
+              ③ 現場スタッフ
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- モーダル4：Supabase接続＆SQLスキーマ支援   -->
+  <!-- ========================================== -->
+  <div id="supabaseConfigModal" class="fixed inset-0 bg-black/50 backdrop-blur-[1px] hidden items-center justify-center z-[95] p-3 sm:p-4" onclick="CloudAuth.closeConfigModal()">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden border border-ggray-200" onclick="event.stopPropagation()">
+      <div class="px-4 py-3 bg-ggray-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[20px] text-emerald-400">cloud_sync</span>
+          <h3 class="text-sm sm:text-base font-extrabold">Supabase クラウド接続・SQLスキーマ</h3>
+        </div>
+        <button type="button" onclick="CloudAuth.closeConfigModal()" class="w-8 h-8 rounded-full hover:bg-white/10 flex items-center justify-center">
+          <span class="material-symbols-outlined text-[18px]">close</span>
+        </button>
+      </div>
+      <div class="p-4 space-y-4 overflow-y-auto flex-1 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="sbProjectUrlInput" class="block font-extrabold text-ggray-700 mb-1">Supabase Project URL</label>
+            <input type="url" id="sbProjectUrlInput" placeholder="https://xxxxxxxxxxxx.supabase.co"
+              class="w-full px-3 py-2 border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+          </div>
+          <div>
+            <label for="sbAnonKeyInput" class="block font-extrabold text-ggray-700 mb-1">Supabase Publishable / Anon Key</label>
+            <input type="password" id="sbAnonKeyInput" placeholder="sb_publishable_... または eyJhbGciOi..."
+              class="w-full px-3 py-2 border border-ggray-300 rounded-xl focus:ring-2 focus:ring-gblue-500 focus:outline-none">
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="CloudAuth.saveConfigAndConnect()"
+              class="px-4 py-2 font-extrabold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl">
+              接続設定を保存＆同期
+            </button>
+            <button type="button" onclick="CloudAuth.clearConfig()"
+              class="px-3 py-2 font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 rounded-xl">
+              設定クリア
+            </button>
+          </div>
+          <button type="button" onclick="CloudAuth.copySqlSchema()"
+            class="px-3 py-2 font-extrabold text-ggray-800 bg-ggray-100 hover:bg-ggray-200 border border-ggray-300 rounded-xl flex items-center gap-1">
+            <span class="material-symbols-outlined text-[16px]">content_copy</span>
+            <span>SQLスキーマをコピー</span>
+          </button>
+        </div>
+        <div>
+          <div class="font-extrabold text-ggray-700 mb-1">Supabase SQL Editor 貼り付け用スキーマ（profiles / members / schedules / assignments / accounting + RLS）</div>
+          <pre id="supabaseSqlPreview" class="p-3 rounded-xl bg-ggray-900 text-emerald-200 text-[11px] font-mono overflow-x-auto leading-relaxed"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 番割ドラッグ追従ゴースト -->
+  <div id="dragFloatingGhost" class="fixed pointer-events-none hidden z-[100] -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+    <div id="dragGhostCircle" class="w-12 h-12 rounded-full border-4 border-white shadow-2xl flex items-center justify-center text-white font-bold text-sm"></div>
+    <span id="dragGhostLabel" class="mt-1 px-2.5 py-0.5 rounded-full bg-ggray-900/90 text-white text-[11px] font-bold shadow"></span>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- JavaScript（責務別モジュール構成）         -->
+  <!-- ========================================== -->
+  <script>
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+    const $ = (id) => document.getElementById(id);
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    // ==========================================
+    // 1. CONFIG（定数・細粒度権限マトリクス・カラー・ルール）
+    // ==========================================
+    const CONFIG = {
+      APP_VERSION: '4.2.0',
+      STORAGE_KEYS: {
+        EVENTS: 'genba_cal_events_v3',
+        MEMBERS: 'genba_cal_members_v3',
+        ROLE: 'genba_cal_role_v1',
+        GMAIL_CLIENT_ID: 'genba_cal_gmail_client_id_v1',
+        SB_URL: 'genba_cal_sb_url_v1',
+        SB_ANON_KEY: 'genba_cal_sb_anon_key_v1',
+        AUTH_SESSION_MODE: 'genba_cal_auth_mode_v1',
+        PROFILES: 'genba_cal_profiles_v1'
+      },
+      DEFAULT_TODAY: '2026-12-07',
+      WEEKDAYS: ['日', '月', '火', '水', '木', '金', '土'],
+      LONG_PRESS_MS: 450,
+      DRAG_THRESHOLD_PX: 14,
+      DROP_SNAP_RADIUS_PX: 32,
+      WORKLOAD_CHOICES: [0.5, 1, 1.5, 2],
+
+      ROLES: {
+        admin:   { label: '① 管理者' },
+        manager: { label: '② 現場管理' },
+        staff:   { label: '③ 現場スタッフ' }
+      },
+      PERMISSIONS: {
+        viewAccounting: { admin: true,  manager: false, staff: false },
+        editAccounting: { admin: true,  manager: false, staff: false },
+        useImport:      { admin: true,  manager: true,  staff: false },
+        editBanwari:    { admin: true,  manager: true,  staff: false },
+        assignMembers:  { admin: true,  manager: true,  staff: false },
+        editMembers:    { admin: true,  manager: false, staff: false },
+        editSchedule:   { admin: true,  manager: true,  staff: true  }
+      },
+
+      CATEGORIES: {
+        cyan: {
+          label: '現場',
+          barBg: 'bg-sky-100/95 hover:bg-sky-200/85',
+          barBorder: 'border-sky-600',
+          barText: 'text-sky-950',
+          btnActive: 'bg-sky-100 border-sky-600 text-sky-950 ring-2 ring-sky-300',
+          btnInactive: 'bg-white border-ggray-300 text-ggray-700 hover:bg-ggray-50'
+        },
+        magenta: {
+          label: '手直し',
+          barBg: 'bg-pink-100/95 hover:bg-pink-200/85',
+          barBorder: 'border-pink-600',
+          barText: 'text-pink-950',
+          btnActive: 'bg-pink-100 border-pink-600 text-pink-950 ring-2 ring-pink-300',
+          btnInactive: 'bg-white border-ggray-300 text-ggray-700 hover:bg-ggray-50'
+        },
+        yellow: {
+          label: 'その他',
+          barBg: 'bg-amber-100/95 hover:bg-amber-200/85',
+          barBorder: 'border-amber-500',
+          barText: 'text-amber-950',
+          btnActive: 'bg-amber-100 border-amber-500 text-amber-950 ring-2 ring-amber-300',
+          btnInactive: 'bg-white border-ggray-300 text-ggray-700 hover:bg-ggray-50'
+        }
+      },
+
+      MEMBER_COLORS: {
+        red:    { label: '赤',       hex: '#ef4444', bgSoft: 'bg-red-50 border-red-200 text-red-900' },
+        blue:   { label: '青',       hex: '#2563eb', bgSoft: 'bg-blue-50 border-blue-200 text-blue-900' },
+        green:  { label: '緑',       hex: '#16a34a', bgSoft: 'bg-green-50 border-green-200 text-green-900' },
+        gray:   { label: 'グレー',   hex: '#64748b', bgSoft: 'bg-slate-100 border-slate-300 text-slate-900' },
+        brown:  { label: 'ブラウン', hex: '#92400e', bgSoft: 'bg-amber-50 border-amber-300 text-amber-950' },
+        purple: { label: '紫',       hex: '#7c3aed', bgSoft: 'bg-purple-50 border-purple-200 text-purple-900' },
+        teal:   { label: '青緑',     hex: '#0d9488', bgSoft: 'bg-teal-50 border-teal-200 text-teal-900' },
+        orange: { label: '橙',       hex: '#ea580c', bgSoft: 'bg-orange-50 border-orange-200 text-orange-900' }
+      },
+
+      BILLING_STATUSES: {
+        unbilled: {
+          label: '未請求', icon: 'pending_actions', titleColor: 'text-red-700', iconColor: 'text-red-500',
+          summaryActive: 'bg-red-50 border-red-400 ring-2 ring-red-200', summaryInactive: 'bg-white border-ggray-200 hover:bg-red-50/40',
+          badgeClass: 'bg-red-50 text-red-700 border-red-300', cardBorderClass: 'border-l-red-500',
+          activeBtnClass: 'bg-red-600 text-white border-red-600 shadow-2xs'
+        },
+        negotiating: {
+          label: '交渉中', icon: 'forum', titleColor: 'text-amber-800', iconColor: 'text-amber-600',
+          summaryActive: 'bg-amber-50 border-amber-400 ring-2 ring-amber-200', summaryInactive: 'bg-white border-ggray-200 hover:bg-amber-50/40',
+          badgeClass: 'bg-amber-50 text-amber-800 border-amber-300', cardBorderClass: 'border-l-amber-400',
+          activeBtnClass: 'bg-amber-500 text-white border-amber-500 shadow-2xs'
+        },
+        billed: {
+          label: '請求済', icon: 'send', titleColor: 'text-blue-700', iconColor: 'text-blue-600',
+          summaryActive: 'bg-blue-50 border-blue-400 ring-2 ring-blue-200', summaryInactive: 'bg-white border-ggray-200 hover:bg-blue-50/40',
+          badgeClass: 'bg-blue-50 text-blue-700 border-blue-300', cardBorderClass: 'border-l-blue-500',
+          activeBtnClass: 'bg-gblue-500 text-white border-gblue-600 shadow-2xs'
+        },
+        paid: {
+          label: '入金済', icon: 'check_circle', titleColor: 'text-emerald-700', iconColor: 'text-emerald-600',
+          summaryActive: 'bg-emerald-50 border-emerald-400 ring-2 ring-emerald-200', summaryInactive: 'bg-white border-ggray-200 hover:bg-emerald-50/40',
+          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-300', cardBorderClass: 'border-l-emerald-500',
+          activeBtnClass: 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+        }
+      },
+
+      CONTRACTORS: [
+        { label: 'ボルテックス', patterns: ['ボルテックス', 'vort', 'vortex', 'wan-sign'] },
+        { label: 'セイワビルマスター', patterns: ['セイワビルマスター', 'セイワ', 'seiwa'] },
+        { label: 'エイムズ', patterns: ['エイムズ', 'eims', 'eims-renov'] }
+      ]
+    };
+
+    // ==========================================
+    // 2. DateUtil（日付演算ヘルパー）
+    // ==========================================
+    const DateUtil = {
+      parse(str) {
+        const [y, m, d] = String(str || CONFIG.DEFAULT_TODAY).split('-').map(Number);
+        return new Date(y, (m || 1) - 1, d || 1);
+      },
+      format(date) {
+        return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+      },
+      today() {
+        return this.parse(CONFIG.DEFAULT_TODAY);
+      },
+      addDays(date, n) {
+        return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+      },
+      startOfWeek(date) {
+        return this.addDays(date, -date.getDay());
+      },
+      eachDayStr(startStr, endStr) {
+        const res = [];
+        let cur = this.parse(startStr);
+        const end = this.parse(endStr);
+        if (cur > end) return [startStr];
+        while (cur <= end) {
+          res.push(this.format(cur));
+          cur = this.addDays(cur, 1);
+        }
+        return res;
+      },
+      formatShortRange(s, e) {
+        const [, sm, sd] = s.split('-').map(Number);
+        const [, em, ed] = e.split('-').map(Number);
+        return s === e ? `${sm}/${sd}` : `${sm}/${sd}〜${em}/${ed}`;
+      }
+    };
+
+    // ==========================================
+    // 3. Store（状態管理・細粒度権限判定・永続化・計算）
+    // ==========================================
+    const Store = {
+      events: [],
+      members: [],
+      profiles: [],
+      currentUser: null,
+      role: 'admin',
+      activeView: 'calendar',
+      teamFilter: 'ALL',
+      monthOffsetStart: -6,
+      monthOffsetEnd: 12,
+      visibleAnchorYm: '2026-12',
+      billingStatusFilter: 'all',
+      billingPeriodFilter: 'all',
+      expandedBillingIds: new Set(),
+
+      can(permissionKey) {
+        const policy = CONFIG.PERMISSIONS[permissionKey];
+        if (!policy) return false;
+        return Boolean(policy[this.role]);
+      },
+
+      load() {
+        const savedRole = localStorage.getItem(CONFIG.STORAGE_KEYS.ROLE);
+        this.role = CONFIG.ROLES[savedRole] ? savedRole : 'admin';
+
+        try {
+          const rawP = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.PROFILES) || 'null');
+          this.profiles = Array.isArray(rawP) ? rawP : [];
+        } catch (e) {
+          this.profiles = [];
+        }
+
+        const defaultMembers = [
+          { id: 'm1', name: '田中', color: 'red',   team: '', active: true },
+          { id: 'm2', name: '鈴木', color: 'blue',  team: '', active: true },
+          { id: 'm3', name: '佐藤', color: 'green', team: '', active: true },
+          { id: 'm4', name: '高橋', color: 'gray',  team: '', active: true },
+          { id: 'm5', name: '伊藤', color: 'brown', team: '', active: true }
+        ];
+        try {
+          const rawM = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.MEMBERS) || 'null');
+          this.members = Array.isArray(rawM) && rawM.length
+            ? rawM.map(m => this.normalizeMember(m))
+            : defaultMembers;
+        } catch (e) {
+          this.members = defaultMembers;
+        }
+
+        try {
+          const rawE = JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.EVENTS) || 'null');
+          this.events = Array.isArray(rawE) ? rawE.map(ev => this.normalizeEvent(ev)) : this.buildSeedEvents();
+        } catch (e) {
+          this.events = this.buildSeedEvents();
+        }
+        this.save(false);
+      },
+
+      save(notifySync = true) {
+        try {
+          localStorage.setItem(CONFIG.STORAGE_KEYS.ROLE, this.role);
+          localStorage.setItem(CONFIG.STORAGE_KEYS.MEMBERS, JSON.stringify(this.members));
+          localStorage.setItem(CONFIG.STORAGE_KEYS.EVENTS, JSON.stringify(this.events));
+          localStorage.setItem(CONFIG.STORAGE_KEYS.PROFILES, JSON.stringify(this.profiles));
+          if (notifySync && typeof SyncAdapter !== 'undefined') SyncAdapter.notifyChange();
+        } catch (e) {
+          console.warn('Storage save error:', e);
+        }
+      },
+
+      normalizeMember(m) {
+        return {
+          id: m.id || `m_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: String(m.name || 'スタッフ'),
+          color: CONFIG.MEMBER_COLORS[m.color] ? m.color : 'gray',
+          team: String(m.team || '').trim(),
+          role: CONFIG.ROLES[m.role] ? m.role : 'staff',
+          email: String(m.email || '').trim(),
+          active: m.active !== false
+        };
+      },
+
+      normalizeEvent(ev) {
+        const startDate = ev.startDate || CONFIG.DEFAULT_TODAY;
+        const endDate = ev.endDate && ev.endDate >= startDate ? ev.endDate : startDate;
+        const color = CONFIG.CATEGORIES[ev.color] ? ev.color : 'cyan';
+        const dayAssignments = {};
+        DateUtil.eachDayStr(startDate, endDate).forEach(ds => {
+          dayAssignments[ds] = Array.isArray(ev.dayAssignments?.[ds]) ? [...ev.dayAssignments[ds]] : [];
+        });
+        return {
+          id: ev.id || `ev_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          title: String(ev.title || '無題の予定'),
+          startDate,
+          endDate,
+          color,
+          dayAssignments,
+          dayWorkloads: ev.dayWorkloads && typeof ev.dayWorkloads === 'object' ? { ...ev.dayWorkloads } : {},
+          memo: String(ev.memo || ''),
+          glueAmount: String(ev.glueAmount || ''),
+          documents: Array.isArray(ev.documents) ? ev.documents : [],
+          billingStatus: CONFIG.BILLING_STATUSES[ev.billingStatus] ? ev.billingStatus : 'unbilled',
+          billingDate: String(ev.billingDate || ''),
+          billingNote: String(ev.billingNote || '')
+        };
+      },
+
+      buildSeedEvents() {
+        const base = DateUtil.today();
+        const d = (offset) => DateUtil.format(DateUtil.addDays(base, offset));
+        return [
+          this.normalizeEvent({
+            id: 'ev_seed_1',
+            title: '三軒茶屋（エイムズ）床面40㎡ 天壁水回りCF巾木',
+            startDate: d(0), endDate: d(2), color: 'cyan',
+            dayAssignments: { [d(0)]: ['m1', 'm2'], [d(1)]: ['m1', 'm2'], [d(2)]: ['m1'] },
+            memo: 'エントランス暗証番号 4821 / 養生材搬入済',
+            billingStatus: 'unbilled'
+          }),
+          this.normalizeEvent({
+            id: 'ev_seed_2',
+            title: '高円寺（ボルテックス）床面55㎡ 天壁FT巾木',
+            startDate: d(3), endDate: d(5), color: 'cyan',
+            dayAssignments: { [d(3)]: ['m2', 'm3', 'm4'], [d(4)]: ['m2', 'm3'], [d(5)]: ['m3'] },
+            memo: '管理人室で鍵受取',
+            billingStatus: 'negotiating'
+          }),
+          this.normalizeEvent({
+            id: 'ev_seed_3',
+            title: '池尻大橋（エイムズ）巾木浮き手直し',
+            startDate: d(7), endDate: d(7), color: 'magenta',
+            dayAssignments: { [d(7)]: ['m1'] },
+            memo: 'リビング南側入隅コーキング補修'
+          }),
+          this.normalizeEvent({
+            id: 'ev_seed_4',
+            title: '材料検収・倉庫整理',
+            startDate: d(9), endDate: d(9), color: 'yellow',
+            dayAssignments: { [d(9)]: ['m4', 'm5'] },
+            memo: '糊・パテ在庫補充'
+          })
+        ];
+      },
+
+      getActiveMembers() {
+        return this.members.filter(m => m.active !== false);
+      },
+
+      getDistinctTeams() {
+        const set = new Set();
+        this.getActiveMembers().forEach(m => { if (m.team) set.add(m.team); });
+        return [...set];
+      },
+
+      getFilteredMembersForPalette() {
+        const active = this.getActiveMembers();
+        if (this.teamFilter === 'ALL') return active;
+        return active.filter(m => m.team === this.teamFilter);
+      },
+
+      getMemberById(id) {
+        return this.members.find(m => m.id === id) || null;
+      },
+
+      getWorkloadValue(ev, dateStr, memberId) {
+        const v = Number(ev.dayWorkloads?.[`${dateStr}_${memberId}`]);
+        return CONFIG.WORKLOAD_CHOICES.includes(v) ? v : 1;
+      },
+
+      calcEventWorkload(ev) {
+        const days = DateUtil.eachDayStr(ev.startDate, ev.endDate);
+        let total = 0;
+        days.forEach(ds => {
+          (ev.dayAssignments?.[ds] || []).forEach(mid => {
+            total += this.getWorkloadValue(ev, ds, mid);
+          });
+        });
+        return { total: Math.round(total * 10) / 10, daysCount: days.length };
+      },
+
+      computeWeekSpans(weekStartStr, weekEndStr) {
+        const overlapping = this.events
+          .filter(ev => ev.startDate <= weekEndStr && ev.endDate >= weekStartStr)
+          .sort((a, b) => a.startDate.localeCompare(b.startDate) || b.endDate.localeCompare(a.endDate) || a.id.localeCompare(b.id));
+
+        const weekStartDate = DateUtil.parse(weekStartStr);
+        const weekDays = Array.from({ length: 7 }, (_, i) => DateUtil.format(DateUtil.addDays(weekStartDate, i)));
+        const lanes = [];
+        const result = [];
+
+        overlapping.forEach(ev => {
+          const effStart = ev.startDate < weekStartStr ? weekStartStr : ev.startDate;
+          const effEnd = ev.endDate > weekEndStr ? weekEndStr : ev.endDate;
+          const startCol = weekDays.indexOf(effStart);
+          const endCol = weekDays.indexOf(effEnd);
+          if (startCol === -1 || endCol === -1) return;
+
+          let laneIdx = 0;
+          while (true) {
+            if (!lanes[laneIdx]) lanes[laneIdx] = Array(7).fill(false);
+            let conflict = false;
+            for (let c = startCol; c <= endCol; c++) {
+              if (lanes[laneIdx][c]) { conflict = true; break; }
+            }
+            if (!conflict) {
+              for (let c = startCol; c <= endCol; c++) lanes[laneIdx][c] = true;
+              break;
+            }
+            laneIdx++;
+          }
+
+          result.push({
+            ev,
+            startCol,
+            spanDays: endCol - startCol + 1,
+            lane: laneIdx,
+            isTrueStart: ev.startDate === effStart,
+            isTrueEnd: ev.endDate === effEnd,
+            dayStrs: weekDays.slice(startCol, endCol + 1)
+          });
+        });
+
+        return result;
+      },
+
+      buildMonthStreamHtml(mode) {
+        const base = DateUtil.today();
+        const todayStr = DateUtil.format(base);
+        const currentYm = todayStr.slice(0, 7);
+        const isBanwari = mode === 'banwari';
+        const canEditBanwari = this.can('editBanwari');
+        let html = '';
+
+        for (let off = this.monthOffsetStart; off <= this.monthOffsetEnd; off++) {
+          const target = new Date(base.getFullYear(), base.getMonth() + off, 1);
+          const year = target.getFullYear();
+          const month = target.getMonth();
+          const ym = `${year}-${String(month + 1).padStart(2, '0')}`;
+          const firstDay = new Date(year, month, 1);
+          const lastDay = new Date(year, month + 1, 0);
+          const gridStart = DateUtil.startOfWeek(firstDay);
+          const totalWeeks = Math.ceil((firstDay.getDay() + lastDay.getDate()) / 7);
+
+          html += `<section data-ym="${ym}" class="${isBanwari ? 'banwari-month-block' : 'month-block'} border-b-2 border-ggray-300">
+            <div class="sticky top-0 z-10 bg-white/95 backdrop-blur-xs px-3 sm:px-4 py-1.5 border-b border-ggray-200 flex items-center justify-between">
+              <span class="text-sm sm:text-base font-extrabold text-ggray-900">${year}年 ${month + 1}月</span>
+              ${ym === currentYm ? '<span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-blue-50 text-gblue-600 border border-blue-200">今月</span>' : ''}
+            </div>`;
+
+          for (let w = 0; w < totalWeeks; w++) {
+            const weekDays = Array.from({ length: 7 }, (_, i) => DateUtil.addDays(gridStart, w * 7 + i));
+            const spans = this.computeWeekSpans(DateUtil.format(weekDays[0]), DateUtil.format(weekDays[6]));
+
+            const bgCellsHtml = weekDays.map((dayObj, dIdx) => {
+              const ds = DateUtil.format(dayObj);
+              const inMonth = dayObj.getMonth() === month;
+              const isToday = ds === todayStr;
+              const dayColor = dIdx === 0 ? 'text-red-500' : (dIdx === 6 ? 'text-blue-600' : 'text-ggray-800');
+              const cellBg = isToday && isBanwari ? 'bg-blue-50/40' : (inMonth ? 'bg-white' : 'bg-ggray-50/60');
+              const clickAttr = isBanwari ? '' : `onclick="Modals.openNewEvent('${ds}')"`;
+              const dateAttr = isBanwari ? `data-banwari-cell-date="${ds}"` : '';
+              const hoverClass = isBanwari ? 'border-ggray-200' : 'border-ggray-100 cursor-pointer hover:bg-blue-50/30 transition';
+
+              return `<div ${clickAttr} ${dateAttr} class="border-r ${hoverClass} last:border-r-0 p-1 ${cellBg}">
+                <div class="flex items-center justify-between">
+                  <span class="w-6 h-6 rounded-full text-xs font-extrabold flex items-center justify-center ${isToday ? 'bg-gblue-500 text-white shadow-2xs' : (inMonth ? dayColor : 'text-ggray-400')}">
+                    ${dayObj.getDate()}
+                  </span>
+                </div>
+              </div>`;
+            }).join('');
+
+            const barsHtml = spans.map(seg => {
+              const { ev, startCol, spanDays, lane, isTrueStart, isTrueEnd, dayStrs } = seg;
+              const cat = CONFIG.CATEGORIES[ev.color] || CONFIG.CATEGORIES.cyan;
+              const titleText = isTrueStart ? escapeHtml(ev.title) : `↳ ${escapeHtml(ev.title)}`;
+
+              if (!isBanwari) {
+                const roundClass = `${isTrueStart ? 'rounded-l-md border-l-[3px] ml-0.5' : 'rounded-l-none border-l-0'} ${isTrueEnd ? 'rounded-r-md mr-0.5' : 'rounded-r-none border-r-0'}`;
+                const isCompleted = ev.color === 'cyan' && Boolean(ev.glueAmount?.trim());
+                const wkBadge = (isCompleted && isTrueStart)
+                  ? `<span class="text-[9px] font-extrabold bg-white/85 px-1 rounded text-sky-900 shrink-0">${this.calcEventWorkload(ev).total}人工</span>`
+                  : '';
+
+                const dayDotSlotsHtml = dayStrs.map(ds => {
+                  const assigned = ev.dayAssignments?.[ds] || [];
+                  const visibleDots = assigned.slice(0, 5).map(mid => {
+                    const m = this.getMemberById(mid);
+                    const hex = m ? (CONFIG.MEMBER_COLORS[m.color]?.hex || '#64748b') : '#64748b';
+                    return `<span class="w-2 h-2 rounded-full border border-white shrink-0" style="background:${hex}"></span>`;
+                  }).join('');
+                  const overflowBadge = assigned.length > 5
+                    ? `<span class="text-[8px] font-extrabold leading-none">+${assigned.length - 5}</span>`
+                    : '';
+                  return `<div class="flex items-center justify-end gap-0.5 px-1 min-w-0 overflow-hidden">${visibleDots}${overflowBadge}</div>`;
+                }).join('');
+
+                return `<div onclick="event.stopPropagation(); Modals.openEditEvent('${ev.id}')"
+                  style="grid-column: ${startCol + 1} / span ${spanDays}; grid-row: ${lane + 1};"
+                  class="pointer-events-auto relative overflow-hidden px-1.5 py-0.5 border-y ${cat.barBg} ${cat.barBorder} ${cat.barText} ${roundClass} cursor-pointer flex flex-col justify-center min-h-[22px] shadow-2xs transition">
+                  <div class="relative z-10 flex items-center justify-between gap-1 min-w-0">
+                    <span class="text-[10px] sm:text-[11px] font-extrabold truncate leading-tight">${titleText}</span>
+                    ${wkBadge}
+                  </div>
+                  <div class="grid items-center mt-0.5" style="grid-template-columns: repeat(${spanDays}, minmax(0, 1fr));">
+                    ${dayDotSlotsHtml}
+                  </div>
+                </div>`;
+              }
+
+              const roundClass = `${isTrueStart ? 'rounded-l-lg border-l-[3px] ml-0.5' : 'rounded-l-none border-l-0'} ${isTrueEnd ? 'rounded-r-lg mr-0.5' : 'rounded-r-none border-r-0'}`;
+              const daySlotsHtml = dayStrs.map((ds, slotIdx) => {
+                const dotsHtml = (ev.dayAssignments?.[ds] || []).map(mid => {
+                  const m = this.getMemberById(mid);
+                  if (!m) return '';
+                  const hex = CONFIG.MEMBER_COLORS[m.color]?.hex || '#64748b';
+                  const wk = this.getWorkloadValue(ev, ds, mid);
+                  const badge = wk !== 1 ? `<span class="absolute -top-1.5 -right-1.5 bg-ggray-900 text-white text-[9px] font-extrabold px-1 rounded-full leading-tight">${wk}</span>` : '';
+                  const dotCls = canEditBanwari
+                    ? 'touch-dot cursor-pointer active:scale-90'
+                    : 'touch-dot-readonly cursor-default opacity-95';
+                  return `<div class="${dotCls} relative w-7 h-7 sm:w-8 sm:h-8 rounded-full border-2 border-white shadow-sm flex items-center justify-center text-white text-[10px] font-extrabold shrink-0"
+                    style="background:${hex}"
+                    data-drag-type="assigned" data-event-id="${ev.id}" data-date="${ds}" data-member-id="${mid}">
+                    <span>${escapeHtml(m.name.slice(0, 1))}</span>${badge}
+                  </div>`;
+                }).join('');
+
+                return `<div class="banwari-event-dropzone min-h-[34px] px-0.5 py-0.5 flex flex-wrap items-center justify-center gap-1 rounded transition ${slotIdx > 0 ? 'border-l border-black/10' : ''}"
+                  data-drop-event-id="${ev.id}" data-drop-date="${ds}">
+                  ${dotsHtml}
+                </div>`;
+              }).join('');
+
+              return `<div style="grid-column: ${startCol + 1} / span ${spanDays}; grid-row: ${lane + 1};"
+                class="pointer-events-auto border-y ${cat.barBg} ${cat.barBorder} ${cat.barText} ${roundClass} p-1 shadow-2xs flex flex-col justify-between">
+                <div onclick="Modals.openEditEvent('${ev.id}')" class="text-[10px] sm:text-[11px] font-extrabold leading-tight truncate px-1 cursor-pointer">
+                  ${titleText}
+                </div>
+                <div class="grid items-stretch mt-1" style="grid-template-columns: repeat(${spanDays}, minmax(0, 1fr));">
+                  ${daySlotsHtml}
+                </div>
+              </div>`;
+            }).join('');
+
+            const minH = isBanwari ? 'min-h-[118px] sm:min-h-[132px]' : 'min-h-[106px] sm:min-h-[120px]';
+            html += `<div class="relative border-b border-ggray-200 ${minH}">
+              <div class="absolute inset-0 grid grid-cols-7">${bgCellsHtml}</div>
+              <div class="relative z-10 pt-7 pb-1.5 grid grid-cols-7 gap-y-1 pointer-events-none">
+                ${barsHtml}
+              </div>
+            </div>`;
+          }
+          html += `</section>`;
+        }
+        return html;
+      }
+    };
+
+    // ==========================================
+    // 4. SyncAdapter & CloudAuth（Supabase認証・クラウド同期・バックアップ）
+    // ==========================================
+    const CloudAuth = {
+      client: null,
+      session: null,
+      isSyncing: false,
+      realtimeChannel: null,
+
+      SQL_SCHEMA: `-- Supabase SQL Editor で実行するテーブル＆RLS定義
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  email text not null,
+  name text not null default '',
+  role text not null default 'staff' check (role in ('admin', 'manager', 'staff')),
+  team text not null default '',
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.members (
+  id text primary key,
+  name text not null,
+  color text not null default 'gray',
+  team text not null default '',
+  role text not null default 'staff',
+  email text not null default '',
+  active boolean not null default true,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.schedules (
+  id text primary key,
+  title text not null,
+  color text not null default 'cyan',
+  start_date date not null,
+  end_date date not null,
+  memo text not null default '',
+  glue_amount text not null default '',
+  documents jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.assignments (
+  id text primary key,
+  schedule_id text not null references public.schedules(id) on delete cascade,
+  work_date date not null,
+  member_id text not null,
+  manday numeric(3,1) not null default 1.0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.accounting (
+  schedule_id text primary key references public.schedules(id) on delete cascade,
+  status text not null default 'unbilled' check (status in ('unbilled', 'negotiating', 'billed', 'paid')),
+  billing_date date,
+  billing_note text not null default '',
+  updated_at timestamptz not null default now()
+);
+
+alter table public.profiles enable row level security;
+alter table public.members enable row level security;
+alter table public.schedules enable row level security;
+alter table public.assignments enable row level security;
+alter table public.accounting enable row level security;
+
+create or replace function public.current_user_role()
+returns text language sql stable security definer as $$
+  select coalesce((select role from public.profiles where id = auth.uid() and active = true), 'staff');
+$$;
+
+drop policy if exists "profiles_select" on public.profiles;
+create policy "profiles_select" on public.profiles for select to authenticated using (true);
+
+drop policy if exists "members_select" on public.members;
+create policy "members_select" on public.members for select to authenticated using (true);
+
+drop policy if exists "members_write_admin" on public.members;
+create policy "members_write_admin" on public.members for all to authenticated
+using (public.current_user_role() = 'admin') with check (public.current_user_role() = 'admin');
+
+drop policy if exists "schedules_select" on public.schedules;
+create policy "schedules_select" on public.schedules for select to authenticated using (true);
+
+drop policy if exists "schedules_write_staff_plus" on public.schedules;
+create policy "schedules_write_staff_plus" on public.schedules for all to authenticated
+using (public.current_user_role() in ('admin', 'manager', 'staff'))
+with check (public.current_user_role() in ('admin', 'manager', 'staff'));
+
+drop policy if exists "assignments_select" on public.assignments;
+create policy "assignments_select" on public.assignments for select to authenticated using (true);
+
+drop policy if exists "assignments_write_manager_plus" on public.assignments;
+create policy "assignments_write_manager_plus" on public.assignments for all to authenticated
+using (public.current_user_role() in ('admin', 'manager'))
+with check (public.current_user_role() in ('admin', 'manager'));
+
+drop policy if exists "accounting_admin_only" on public.accounting;
+create policy "accounting_admin_only" on public.accounting for all to authenticated
+using (public.current_user_role() = 'admin') with check (public.current_user_role() = 'admin');`,
+
+      getCredentials() {
+        return {
+          url: (localStorage.getItem(CONFIG.STORAGE_KEYS.SB_URL) || '').trim(),
+          anonKey: (localStorage.getItem(CONFIG.STORAGE_KEYS.SB_ANON_KEY) || '').trim()
+        };
+      },
+
+      initClient() {
+        const { url, anonKey } = this.getCredentials();
+        if (!url || !anonKey || !window.supabase?.createClient) {
+          this.client = null;
+          return null;
+        }
+        this.client = window.supabase.createClient(url, anonKey, {
+          auth: { persistSession: true, autoRefreshToken: true }
+        });
+        return this.client;
+      },
+
+      async bootstrapAuthGate() {
+        const { url, anonKey } = this.getCredentials();
+        const savedMode = localStorage.getItem(CONFIG.STORAGE_KEYS.AUTH_SESSION_MODE);
+
+        if (url && anonKey) {
+          $('authModeBadge').textContent = 'Supabase 接続済';
+          $('authModeBadge').className = 'px-2.5 py-1 rounded-full text-[10px] font-extrabold bg-emerald-400/20 text-emerald-200 border border-emerald-400/40';
+          const client = this.initClient();
+          if (client) {
+            const { data } = await client.auth.getSession();
+            if (data?.session?.user) {
+              this.session = data.session;
+              await this.applyAuthenticatedProfile(data.session.user);
+              this.hideAuthGate();
+              await this.pullFromCloud(true);
+              this.subscribeRealtime();
+              return;
+            }
+          }
+          this.showAuthGate();
+          return;
+        }
+
+        $('authModeBadge').textContent = 'ローカル/デモ待機';
+        if (savedMode === 'demo') {
+          this.hideAuthGate();
+        } else {
+          this.showAuthGate();
+        }
+      },
+
+      showAuthGate() {
+        const el = $('authGateModal');
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      },
+
+      hideAuthGate() {
+        const el = $('authGateModal');
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      },
+
+      enterLocalDemo(role) {
+        localStorage.setItem(CONFIG.STORAGE_KEYS.AUTH_SESSION_MODE, 'demo');
+        Store.currentUser = { email: 'demo@local', source: 'demo' };
+        if (CONFIG.ROLES[role]) {
+          Store.role = role;
+          Store.save(false);
+        }
+        this.hideAuthGate();
+        App.applyRolePermissions();
+        App.renderAll();
+        BanwariView.renderPalette();
+        App.showToast(`ローカル/デモ（${CONFIG.ROLES[Store.role].label}）で開始しました`);
+      },
+
+      async signInWithPassword(e) {
+        e.preventDefault();
+        const email = ($('loginEmailInput')?.value || '').trim();
+        const password = ($('loginPasswordInput')?.value || '').trim();
+        if (!email || !password) {
+          App.showToast('メールアドレスとパスワードを入力してください');
+          return;
+        }
+        const client = this.initClient();
+        if (!client) {
+          App.showToast('先に「接続設定」からURLとKeyを保存してください');
+          this.openConfigModal();
+          return;
+        }
+
+        const btn = $('supabaseLoginBtn');
+        if (btn) btn.disabled = true;
+        try {
+          const { data, error } = await client.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          localStorage.setItem(CONFIG.STORAGE_KEYS.AUTH_SESSION_MODE, 'supabase');
+          this.session = data.session;
+          await this.applyAuthenticatedProfile(data.user);
+          this.hideAuthGate();
+          await this.pullFromCloud(true);
+          this.subscribeRealtime();
+          App.showToast(`ログインしました（${CONFIG.ROLES[Store.role].label}）`);
+        } catch (err) {
+          App.showToast(`ログイン失敗: ${err.message || '認証エラー'}`);
+        } finally {
+          if (btn) btn.disabled = false;
+        }
+      },
+
+      async applyAuthenticatedProfile(user) {
+        Store.currentUser = { id: user.id, email: user.email || '', source: 'supabase' };
+        let resolvedRole = Store.role;
+        if (this.client) {
+          const { data } = await this.client
+            .from('profiles')
+            .select('id, email, name, role, team, active')
+            .eq('id', user.id)
+            .maybeSingle();
+          if (data) {
+            if (data.active === false) {
+              await this.signOut(false);
+              throw new Error('利用停止中のアカウントです');
+            }
+            if (CONFIG.ROLES[data.role]) resolvedRole = data.role;
+            Store.profiles = [data];
+          }
+        }
+        Store.role = resolvedRole;
+        Store.save(false);
+        App.applyRolePermissions();
+      },
+
+      async signOut(reopenGate = true) {
+        if (this.client) {
+          try { await this.client.auth.signOut(); } catch (_) {}
+        }
+        if (this.realtimeChannel && this.client) {
+          try { this.client.removeChannel(this.realtimeChannel); } catch (_) {}
+          this.realtimeChannel = null;
+        }
+        this.session = null;
+        Store.currentUser = null;
+        localStorage.removeItem(CONFIG.STORAGE_KEYS.AUTH_SESSION_MODE);
+        if (reopenGate) this.showAuthGate();
+      },
+
+      openConfigModal() {
+        const { url, anonKey } = this.getCredentials();
+        $('sbProjectUrlInput').value = url;
+        $('sbAnonKeyInput').value = anonKey;
+        $('supabaseSqlPreview').textContent = this.SQL_SCHEMA;
+        Modals.showModal('supabaseConfigModal');
+      },
+
+      closeConfigModal() {
+        Modals.hideModal('supabaseConfigModal');
+      },
+
+      async saveConfigAndConnect() {
+        const url = ($('sbProjectUrlInput')?.value || '').trim();
+        const anonKey = ($('sbAnonKeyInput')?.value || '').trim();
+        if (!url || !anonKey) {
+          App.showToast('Project URL と Key の両方を入力してください');
+          return;
+        }
+        localStorage.setItem(CONFIG.STORAGE_KEYS.SB_URL, url);
+        localStorage.setItem(CONFIG.STORAGE_KEYS.SB_ANON_KEY, anonKey);
+        this.initClient();
+        this.closeConfigModal();
+        await this.bootstrapAuthGate();
+        App.showToast('Supabase接続設定を保存しました');
+      },
+
+      clearConfig() {
+        localStorage.removeItem(CONFIG.STORAGE_KEYS.SB_URL);
+        localStorage.removeItem(CONFIG.STORAGE_KEYS.SB_ANON_KEY);
+        this.client = null;
+        this.session = null;
+        $('sbProjectUrlInput').value = '';
+        $('sbAnonKeyInput').value = '';
+        App.showToast('Supabase設定を削除しました');
+      },
+
+      copySqlSchema() {
+        const ta = document.createElement('textarea');
+        ta.value = this.SQL_SCHEMA;
+        ta.style.cssText = 'position:fixed;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          App.showToast('SQLスキーマをクリップボードにコピーしました');
+        } catch (e) {
+          App.showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(ta);
+      },
+
+      async pullFromCloud(silent = false) {
+        if (!this.client || !this.session || this.isSyncing) return;
+        this.isSyncing = true;
+        try {
+          const [mRes, sRes, aRes, accRes, pRes] = await Promise.all([
+            this.client.from('members').select('*'),
+            this.client.from('schedules').select('*'),
+            this.client.from('assignments').select('*'),
+            Store.can('viewAccounting') ? this.client.from('accounting').select('*') : Promise.resolve({ data: [] }),
+            this.client.from('profiles').select('id, email, name, role, team, active')
+          ]);
+
+          if (Array.isArray(pRes.data) && pRes.data.length) {
+            Store.profiles = pRes.data;
+          }
+          if (Array.isArray(mRes.data) && mRes.data.length) {
+            Store.members = mRes.data.map(m => Store.normalizeMember(m));
+          }
+
+          if (Array.isArray(sRes.data) && sRes.data.length) {
+            const assignMap = {};
+            const workloadMap = {};
+            (aRes.data || []).forEach(row => {
+              const sid = row.schedule_id;
+              const ds = String(row.work_date || '').slice(0, 10);
+              if (!sid || !ds || !row.member_id) return;
+              if (!assignMap[sid]) assignMap[sid] = {};
+              if (!assignMap[sid][ds]) assignMap[sid][ds] = [];
+              if (!assignMap[sid][ds].includes(row.member_id)) assignMap[sid][ds].push(row.member_id);
+              const md = Number(row.manday);
+              if (CONFIG.WORKLOAD_CHOICES.includes(md) && md !== 1) {
+                if (!workloadMap[sid]) workloadMap[sid] = {};
+                workloadMap[sid][`${ds}_${row.member_id}`] = md;
+              }
+            });
+
+            const accMap = {};
+            (accRes.data || []).forEach(row => {
+              accMap[row.schedule_id] = row;
+            });
+
+            Store.events = sRes.data.map(row => {
+              const acc = accMap[row.id] || {};
+              return Store.normalizeEvent({
+                id: row.id,
+                title: row.title,
+                color: row.color || 'cyan',
+                startDate: String(row.start_date || '').slice(0, 10),
+                endDate: String(row.end_date || '').slice(0, 10),
+                memo: row.memo || '',
+                glueAmount: row.glue_amount || '',
+                documents: Array.isArray(row.documents) ? row.documents : [],
+                dayAssignments: assignMap[row.id] || {},
+                dayWorkloads: workloadMap[row.id] || {},
+                billingStatus: acc.status || 'unbilled',
+                billingDate: acc.billing_date ? String(acc.billing_date).slice(0, 10) : '',
+                billingNote: acc.billing_note || ''
+              });
+            });
+          }
+
+          Store.save(false);
+          BanwariView.renderPalette();
+          App.preserveScroll(() => App.renderAll());
+          if (!silent) App.showToast('クラウドから最新データを取得しました');
+        } catch (err) {
+          console.warn('Cloud pull error:', err);
+          if (!silent) App.showToast('クラウド取得中にエラーが発生しました');
+        } finally {
+          this.isSyncing = false;
+        }
+      },
+
+      async pushToCloud() {
+        if (!this.client || !this.session || this.isSyncing) return;
+        this.isSyncing = true;
+        try {
+          if (Store.can('editMembers')) {
+            const memberRows = Store.members.map(m => ({
+              id: m.id, name: m.name, color: m.color, team: m.team || '',
+              role: m.role || 'staff', email: m.email || '', active: m.active !== false
+            }));
+            if (memberRows.length) await this.client.from('members').upsert(memberRows, { onConflict: 'id' });
+          }
+
+          const scheduleRows = Store.events.map(ev => ({
+            id: ev.id, title: ev.title, color: ev.color,
+            start_date: ev.startDate, end_date: ev.endDate,
+            memo: ev.memo || '', glue_amount: ev.glueAmount || '',
+            documents: ev.documents || []
+          }));
+          if (scheduleRows.length) await this.client.from('schedules').upsert(scheduleRows, { onConflict: 'id' });
+
+          if (Store.can('editBanwari')) {
+            const assignmentRows = [];
+            Store.events.forEach(ev => {
+              Object.entries(ev.dayAssignments || {}).forEach(([ds, mids]) => {
+                (mids || []).forEach(mid => {
+                  assignmentRows.push({
+                    id: `${ev.id}__${ds}__${mid}`,
+                    schedule_id: ev.id,
+                    work_date: ds,
+                    member_id: mid,
+                    manday: Store.getWorkloadValue(ev, ds, mid)
+                  });
+                });
+              });
+            });
+            await this.client.from('assignments').delete().neq('id', '');
+            if (assignmentRows.length) {
+              await this.client.from('assignments').upsert(assignmentRows, { onConflict: 'id' });
+            }
+          }
+
+          if (Store.can('editAccounting')) {
+            const accRows = Store.events
+              .filter(ev => ev.color === 'cyan')
+              .map(ev => ({
+                schedule_id: ev.id,
+                status: ev.billingStatus || 'unbilled',
+                billing_date: ev.billingDate || null,
+                billing_note: ev.billingNote || ''
+              }));
+            if (accRows.length) await this.client.from('accounting').upsert(accRows, { onConflict: 'schedule_id' });
+          }
+        } catch (err) {
+          console.warn('Cloud push error:', err);
+        } finally {
+          this.isSyncing = false;
+        }
+      },
+
+      subscribeRealtime() {
+        if (!this.client || !this.session || this.realtimeChannel) return;
+        this.realtimeChannel = this.client
+          .channel('genba-live-sync')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'schedules' }, () => this.pullFromCloud(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'assignments' }, () => this.pullFromCloud(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'accounting' }, () => this.pullFromCloud(true))
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'members' }, () => this.pullFromCloud(true))
+          .subscribe();
+      }
+    };
+
+    const SyncAdapter = {
+      lastUpdatedIso: '',
+
+      buildWidgetSnapshot() {
+        return {
+          schemaVersion: CONFIG.APP_VERSION,
+          generatedAt: new Date().toISOString(),
+          baseDate: CONFIG.DEFAULT_TODAY,
+          members: Store.getActiveMembers().map(m => ({
+            id: m.id,
+            name: m.name,
+            team: m.team,
+            colorHex: CONFIG.MEMBER_COLORS[m.color]?.hex || '#64748b'
+          })),
+          events: Store.events.map(ev => ({
+            id: ev.id,
+            title: ev.title,
+            category: CONFIG.CATEGORIES[ev.color]?.label || '現場',
+            colorKey: ev.color,
+            startDate: ev.startDate,
+            endDate: ev.endDate,
+            workloadTotal: ev.color === 'cyan' ? Store.calcEventWorkload(ev).total : 0,
+            billingStatus: ev.color === 'cyan' ? ev.billingStatus : null,
+            dayAssignments: ev.dayAssignments,
+            memo: ev.memo
+          }))
+        };
+      },
+
+      notifyChange() {
+        this.lastUpdatedIso = new Date().toISOString();
+        const badge = $('syncLastUpdatedBadge');
+        if (badge) {
+          const d = new Date();
+          badge.textContent = `最終保存 ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        }
+        window.dispatchEvent(new CustomEvent('genba:data-changed', {
+          detail: this.buildWidgetSnapshot()
+        }));
+        if (typeof CloudAuth !== 'undefined' && CloudAuth.client && CloudAuth.session) {
+          CloudAuth.pushToCloud();
+        }
+      },
+
+      downloadBackupJson() {
+        const payload = JSON.stringify({
+          app: 'genba-schedule-banwari-accounting',
+          version: CONFIG.APP_VERSION,
+          exportedAt: new Date().toISOString(),
+          members: Store.members,
+          events: Store.events
+        }, null, 2);
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `genba_backup_${CONFIG.DEFAULT_TODAY}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        App.showToast('バックアップJSONを保存しました');
+      },
+
+      restoreBackupJson(e) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(String(reader.result || '{}'));
+            if (Array.isArray(data.members) && data.members.length) {
+              Store.members = data.members.map(m => Store.normalizeMember(m));
+            }
+            if (Array.isArray(data.events)) {
+              Store.events = data.events.map(ev => Store.normalizeEvent(ev));
+            }
+            Store.save();
+            BanwariView.renderPalette();
+            App.renderAll();
+            App.showToast('バックアップからデータを復元しました');
+          } catch (err) {
+            App.showToast('JSONファイルの読み込みに失敗しました');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      },
+
+      copyWidgetSnapshot() {
+        const text = JSON.stringify(this.buildWidgetSnapshot(), null, 2);
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.cssText = 'position:fixed;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          App.showToast('カレンダー同期・ウィジェット用JSONをコピーしました');
+        } catch (e) {
+          App.showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(ta);
+      }
+    };
+
+    // ==========================================
+    // 5. Importer（Gmail自動抽出ボタン & 画面共有プロンプトの2ルート取込）
+    // ==========================================
+    const Importer = {
+      candidates: [],
+
+      SCREEN_PROMPT: `画面共有している工程表・現場管理画面（現場プラス等）から案件情報を抽出し、以下のJSON配列のみ出力してください。
+ルール：
+1. 元請けは「ボルテックス」「セイワビルマスター」「エイムズ」「その他」から判別
+2. titleは「現場名（元請け名）床面〇〇㎡ 施工略称」形式（施工略称は 天壁 / 天 / 壁 / FT / CF / 水回りCF / 巾木 / シート / 床 を連結、面積不明時は省略）
+3. colorは 現場="cyan", 手直し="magenta", その他="yellow"
+[{"title":"神田淡路町（ボルテックス）床面55㎡ 天壁FT巾木","startDate":"2026-12-14","endDate":"2026-12-16","color":"cyan","memo":""}]`,
+
+      toggleGmailConfig() {
+        if (!Store.can('useImport')) return;
+        const box = $('gmailApiConfigBox');
+        if (!box) return;
+        const willOpen = box.classList.contains('hidden');
+        box.classList.toggle('hidden', !willOpen);
+        if (willOpen) {
+          $('gmailClientIdInput').value = localStorage.getItem(CONFIG.STORAGE_KEYS.GMAIL_CLIENT_ID) || '';
+        }
+      },
+
+      saveGmailClientId() {
+        if (!Store.can('useImport')) return;
+        const val = ($('gmailClientIdInput')?.value || '').trim();
+        if (val) {
+          localStorage.setItem(CONFIG.STORAGE_KEYS.GMAIL_CLIENT_ID, val);
+          App.showToast('Gmail API Client IDを保存しました');
+        } else {
+          localStorage.removeItem(CONFIG.STORAGE_KEYS.GMAIL_CLIENT_ID);
+          App.showToast('Client IDをクリアしました');
+        }
+        $('gmailApiConfigBox')?.classList.add('hidden');
+      },
+
+      copyPrompt() {
+        if (!Store.can('useImport')) return;
+        const ta = document.createElement('textarea');
+        ta.value = this.SCREEN_PROMPT;
+        ta.style.cssText = 'position:fixed;opacity:0;';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          App.showToast('画面共有用プロンプトをコピーしました');
+        } catch (e) {
+          App.showToast('コピーに失敗しました');
+        }
+        document.body.removeChild(ta);
+      },
+
+      async fetchGmailMessagesViaOAuth(clientId) {
+        return new Promise((resolve, reject) => {
+          if (!window.google?.accounts?.oauth2) {
+            reject(new Error('Google OAuth SDK未読込'));
+            return;
+          }
+          const tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: clientId,
+            scope: 'https://www.googleapis.com/auth/gmail.readonly',
+            callback: async (tokenResponse) => {
+              if (!tokenResponse?.access_token) {
+                reject(new Error('認証がキャンセルされました'));
+                return;
+              }
+              try {
+                const headers = { Authorization: `Bearer ${tokenResponse.access_token}` };
+                const q = encodeURIComponent('(ボルテックス OR セイワビルマスター OR セイワ OR エイムズ OR 工程表 OR 発注 OR 原状回復) newer_than:30d');
+                const listRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${q}&maxResults=8`, { headers });
+                const listData = await listRes.json();
+                const messages = Array.isArray(listData.messages) ? listData.messages : [];
+                const results = [];
+
+                for (const msg of messages) {
+                  const detailRes = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${msg.id}?format=full`, { headers });
+                  const detail = await detailRes.json();
+                  const hdrs = detail.payload?.headers || [];
+                  const subject = hdrs.find(h => h.name.toLowerCase() === 'subject')?.value || '';
+                  const from = hdrs.find(h => h.name.toLowerCase() === 'from')?.value || '';
+                  const snippet = detail.snippet || '';
+                  const attachments = [];
+                  const walkParts = (parts = []) => {
+                    parts.forEach(p => {
+                      if (p.filename) attachments.push({ name: p.filename, type: p.mimeType || 'file' });
+                      if (p.parts) walkParts(p.parts);
+                    });
+                  };
+                  walkParts(detail.payload?.parts || []);
+                  results.push({ from, subject, body: snippet, attachments });
+                }
+                resolve(results);
+              } catch (err) {
+                reject(err);
+              }
+            }
+          });
+          tokenClient.requestAccessToken({ prompt: '' });
+        });
+      },
+
+      async autoExtractFromGmail() {
+        if (!Store.can('useImport')) {
+          App.showToast('この権限では取込機能を使用できません');
+          return;
+        }
+        const btn = $('gmailAutoImportBtn');
+        const label = $('gmailAutoImportBtnLabel');
+        if (btn) btn.disabled = true;
+        if (label) label.textContent = 'Gmail案件を自動抽出中...';
+
+        try {
+          const clientId = (localStorage.getItem(CONFIG.STORAGE_KEYS.GMAIL_CLIENT_ID) || '').trim();
+          let rawEmails = [];
+
+          if (clientId) {
+            rawEmails = await this.fetchGmailMessagesViaOAuth(clientId);
+          } else {
+            await new Promise(r => setTimeout(r, 220));
+            const base = DateUtil.today();
+            const d = (offset) => DateUtil.format(DateUtil.addDays(base, offset));
+            rawEmails = [
+              {
+                from: 'order@vortex-pm.example.jp',
+                subject: '【ボルテックス】神田淡路町ビル5F 原状回復工事 工程・図面送付',
+                body: '物件名：神田淡路町ビル5F（ボルテックス） 面積：62㎡ 施工：天井・壁クロス貼替、フロアタイル、ソフト巾木。鍵BOX番号1092。',
+                startDate: d(5), endDate: d(8), color: 'cyan',
+                url: 'https://wan-sign.example.jp/doc/vort-kanda5f',
+                attachments: [{ name: '神田淡路町5F_仕上表・平面図.pdf', type: 'application/pdf' }]
+              },
+              {
+                from: 'dispatch@seiwa-bm.example.jp',
+                subject: '案件依頼：クリオレジダンス東京839号室 工程確定のお知らせ',
+                body: '元請け：セイワビルマスター 現場：クリオレジダンス東京839 床面積45㎡ 天壁クロス・水回りCF・ソフト巾木。',
+                startDate: d(10), endDate: d(12), color: 'cyan',
+                url: '',
+                attachments: [{ name: 'クリオ839_工程表.pdf', type: 'application/pdf' }]
+              },
+              {
+                from: 'info@eims-renov.work',
+                subject: '【エイムズ】池尻大橋レジデンス204 施工依頼・工程共有',
+                body: '現場：池尻大橋204（エイムズ） 40㎡ 天壁クロス・床シート・巾木工事。詳細はポータルをご確認ください。',
+                startDate: d(12), endDate: d(15), color: 'cyan',
+                url: 'https://eims-renov.work/projects/ikejiri204',
+                attachments: []
+              }
+            ];
+          }
+
+          const others = this.candidates.filter(c => c.sourceRoute !== 'gmail');
+          const extracted = rawEmails.map((mail, idx) => {
+            const fullContext = `${mail.from || ''} ${mail.subject || ''} ${mail.title || ''} ${mail.body || ''} ${mail.memo || ''}`;
+            const contractor = this.detectContractor(fullContext);
+            const rawName = mail.title || String(mail.subject || '').replace(/^【.*?】|案件依頼：|工程.*$/g, '').trim() || '新規案件';
+            const title = this.formatStandardTitle(rawName, contractor, fullContext);
+            const dates = this.extractDatesFromText(fullContext);
+            const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(mail.startDate || '')) ? mail.startDate : dates.startDate;
+            const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(mail.endDate || '')) ? mail.endDate : dates.endDate;
+            const color = CONFIG.CATEGORIES[mail.color] ? mail.color : (/手直し|補修/.test(fullContext) ? 'magenta' : 'cyan');
+            const attachments = Array.isArray(mail.attachments) ? mail.attachments : [];
+            const url = String(mail.url || (fullContext.match(/https?:\/\/[^\s"'<>]+/i) || [''])[0]);
+            const memoParts = [];
+            if (mail.memo) memoParts.push(mail.memo);
+            else if (mail.body) memoParts.push(String(mail.body).slice(0, 64));
+            if (attachments.length) memoParts.push(`添付: ${attachments.map(a => a.name).join(', ')}`);
+            const isDuplicate = Store.events.some(ev => ev.title === title && ev.startDate <= endDate && ev.endDate >= startDate);
+
+            return {
+              uid: `cand_gmail_${Date.now()}_${idx}`,
+              sourceRoute: 'gmail',
+              checked: !isDuplicate,
+              title, startDate, endDate, color,
+              memo: memoParts.join(' / '),
+              url, attachments, isDuplicate
+            };
+          });
+
+          this.candidates = [...extracted, ...others];
+          this.renderList();
+          App.showToast(`Gmailから${extracted.length}件の案件を自動抽出しました`);
+        } catch (err) {
+          App.showToast(`Gmail抽出エラー: ${err.message || '取得に失敗しました'}`);
+        } finally {
+          if (btn) btn.disabled = false;
+          if (label) label.textContent = 'Gmail取り込み';
+        }
+      },
+
+      extractDatesFromText(text) {
+        const todayStr = CONFIG.DEFAULT_TODAY;
+        const matches = [...String(text || '').matchAll(/(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2})/g)].map(m => m[1]);
+        const toIso = (token) => {
+          if (!token) return todayStr;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(token)) return token;
+          const [m, d] = token.split('/').map(Number);
+          const year = m < 12 ? 2027 : 2026;
+          return `${year}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        };
+        const startDate = toIso(matches[0]);
+        return { startDate, endDate: toIso(matches[1] || matches[0]) };
+      },
+
+      clearScreenRoute() {
+        if (!Store.can('useImport')) return;
+        $('importScreenInput').value = '';
+        this.candidates = this.candidates.filter(c => c.sourceRoute !== 'screen');
+        this.renderList();
+      },
+
+      loadSample() {
+        if (!Store.can('useImport')) return;
+        const base = DateUtil.today();
+        $('importScreenInput').value = JSON.stringify([
+          {
+            title: '神田淡路町（ボルテックス）床面48㎡ 天壁FT巾木',
+            startDate: DateUtil.format(DateUtil.addDays(base, 7)),
+            endDate: DateUtil.format(DateUtil.addDays(base, 9)),
+            color: 'cyan',
+            memo: '現場プラス共有より抽出',
+            url: ''
+          }
+        ], null, 2);
+        this.parseScreenInput(true);
+      },
+
+      detectContractor(text) {
+        const low = String(text || '').toLowerCase();
+        for (const c of CONFIG.CONTRACTORS) {
+          if (c.patterns.some(p => low.includes(p.toLowerCase()))) return c.label;
+        }
+        return 'その他';
+      },
+
+      extractAreaSpec(text) {
+        const m = String(text || '').match(/(\d+(?:\.\d+)?)\s*(?:㎡|m2|平米)/i);
+        return m ? `床面${m[1]}㎡` : '';
+      },
+
+      extractWorkAbbr(text) {
+        const src = String(text || '');
+        const parts = [];
+        if (/天壁|天井.*壁|壁.*天井/.test(src)) parts.push('天壁');
+        else {
+          if (/天井/.test(src)) parts.push('天');
+          if (/壁|クロス/.test(src)) parts.push('壁');
+        }
+        if (/水回り\s*CF|水廻り\s*CF/i.test(src)) parts.push('水回りCF');
+        else if (/CF|クッションフロア/i.test(src)) parts.push('CF');
+        if (/FT|フロアタイル/i.test(src)) parts.push('FT');
+        else if (/床/.test(src) && !parts.includes('CF') && !parts.includes('水回りCF')) parts.push('床');
+        if (/シート|ダイノック|リアテック/.test(src)) parts.push('シート');
+        if (/巾木/.test(src)) parts.push('巾木');
+        return parts.join('');
+      },
+
+      formatStandardTitle(rawTitle, contractor, fullContext = '') {
+        const clean = String(rawTitle || '').trim();
+        if (!clean) return `現場（${contractor}）`;
+        if (/（.+?）/.test(clean) && (/床面\d/.test(clean) || /天壁|FT|CF|巾木|シート/.test(clean))) return clean;
+        const area = this.extractAreaSpec(`${clean} ${fullContext}`);
+        const abbr = this.extractWorkAbbr(`${clean} ${fullContext}`);
+        const baseName = clean
+          .replace(/【.*?】|（.*?）|\(.*?\)/g, '')
+          .replace(/\d+(?:\.\d+)?\s*(?:㎡|m2|平米)/gi, '')
+          .replace(/(?:水回りCF|水廻りCF|天壁|クロス|FT|フロアタイル|CF|クッションフロア|ソフト巾木|巾木|シート|ダイノック|リアテック)/gi, '')
+          .replace(/\s+/g, ' ').trim() || '新規現場';
+        const suffix = [area, abbr].filter(Boolean).join(' ');
+        return suffix ? `${baseName}（${contractor}）${suffix}` : `${baseName}（${contractor}）`;
+      },
+
+      parseScreenInput(showToastMsg = false) {
+        if (!Store.can('useImport')) {
+          App.showToast('この権限では取込機能を使用できません');
+          return;
+        }
+        const raw = ($('importScreenInput')?.value || '').trim();
+        const others = this.candidates.filter(c => c.sourceRoute !== 'screen');
+
+        if (!raw) {
+          this.candidates = others;
+          this.renderList();
+          if (showToastMsg) App.showToast('入力欄に画面共有テキストまたはJSONを貼り付けてください');
+          return;
+        }
+
+        let items = [];
+        try {
+          const jsonMatch = raw.match(/\[[\s\S]*\]|\{[\s\S]*\}/);
+          if (jsonMatch) {
+            const parsed = JSON.parse(jsonMatch[0]);
+            items = Array.isArray(parsed) ? parsed : [parsed];
+          }
+        } catch (e) {
+          items = [];
+        }
+
+        if (items.length === 0) {
+          const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+          const urlInBlock = (raw.match(/https?:\/\/[^\s"'<>]+/i) || [''])[0];
+          items = lines.slice(0, 10).map(line => {
+            const { startDate, endDate } = this.extractDatesFromText(line);
+            const color = line.includes('手直し') ? 'magenta' : (line.includes('その他') ? 'yellow' : 'cyan');
+            const cleanLine = line.replace(/\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}/g, '').replace(/[〜～\-–]/g, ' ').trim();
+            return { title: cleanLine || line, startDate, endDate, color, memo: '', url: urlInBlock };
+          });
+        }
+
+        const parsedCandidates = items.map((it, idx) => {
+          const context = `${it.title || ''} ${it.memo || ''} ${it.contractor || ''}`;
+          const contractor = this.detectContractor(context);
+          const title = this.formatStandardTitle(it.title || it.siteName || '新規現場', contractor, context);
+          const startDate = /^\d{4}-\d{2}-\d{2}$/.test(String(it.startDate || '')) ? it.startDate : CONFIG.DEFAULT_TODAY;
+          const endDate = /^\d{4}-\d{2}-\d{2}$/.test(String(it.endDate || '')) ? it.endDate : startDate;
+          const color = CONFIG.CATEGORIES[it.color] ? it.color : 'cyan';
+          const isDuplicate = Store.events.some(ev => ev.title === title && ev.startDate <= endDate && ev.endDate >= startDate);
+          return {
+            uid: `cand_screen_${Date.now()}_${idx}`,
+            sourceRoute: 'screen',
+            checked: !isDuplicate,
+            title, startDate, endDate, color,
+            memo: String(it.memo || ''),
+            url: String(it.url || ''),
+            attachments: [],
+            isDuplicate
+          };
+        });
+
+        this.candidates = [...others, ...parsedCandidates];
+        this.renderList();
+        if (showToastMsg) App.showToast(`${parsedCandidates.length}件の候補を作成しました`);
+      },
+
+      toggleCheck(uid) {
+        const c = this.candidates.find(x => x.uid === uid);
+        if (!c) return;
+        c.checked = !c.checked;
+        this.updateConfirmButton();
+      },
+
+      toggleAll() {
+        const allChecked = this.candidates.length > 0 && this.candidates.every(c => c.checked);
+        this.candidates.forEach(c => { c.checked = !allChecked; });
+        this.renderList();
+      },
+
+      updateField(uid, field, val) {
+        const c = this.candidates.find(x => x.uid === uid);
+        if (!c) return;
+        c[field] = val;
+        if (field === 'title' || field === 'startDate' || field === 'endDate') {
+          c.isDuplicate = Store.events.some(ev => ev.title === c.title && ev.startDate <= c.endDate && ev.endDate >= c.startDate);
+        }
+        this.updateConfirmButton();
+      },
+
+      updateConfirmButton() {
+        const checkedCount = this.candidates.filter(c => c.checked).length;
+        $('importCandidateCountBadge').textContent = `${this.candidates.length}件`;
+        $('confirmImportBtnLabel').textContent = `チェックした予定をカレンダーに反映（${checkedCount}件）`;
+        $('confirmImportBtn').disabled = checkedCount === 0 || !Store.can('useImport');
+        $('toggleAllImportBtn').classList.toggle('hidden', this.candidates.length === 0);
+      },
+
+      renderList() {
+        const container = $('importCandidatesList');
+        if (!container) return;
+        this.updateConfirmButton();
+
+        if (this.candidates.length === 0) {
+          container.innerHTML = `<div class="border border-dashed border-ggray-300 rounded-xl p-5 text-center text-xs text-ggray-500">上の「① Gmail取り込み」または「② 画面共有等のプロンプト入力欄」から候補を作成すると、ここに確認リストが表示されます。</div>`;
+          return;
+        }
+
+        container.innerHTML = this.candidates.map(c => {
+          const routeBadge = c.sourceRoute === 'gmail'
+            ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-200">Gmail</span>'
+            : '<span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold bg-sky-100 text-sky-800 border border-sky-200">画面共有・プロンプト</span>';
+          return `<div class="border ${c.checked ? 'border-sky-400 bg-sky-50/30' : 'border-ggray-200 bg-white'} rounded-xl p-3 space-y-2 transition">
+            <div class="flex items-start gap-2.5">
+              <input type="checkbox" ${c.checked ? 'checked' : ''} onchange="Importer.toggleCheck('${c.uid}')" class="mt-1 w-4 h-4 accent-gblue-600 rounded cursor-pointer shrink-0">
+              <div class="flex-1 min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  ${routeBadge}
+                  <select onchange="Importer.updateField('${c.uid}', 'color', this.value)" class="px-2 py-1 text-xs font-extrabold border border-ggray-300 rounded-lg bg-white">
+                    <option value="cyan" ${c.color === 'cyan' ? 'selected' : ''}>現場</option>
+                    <option value="magenta" ${c.color === 'magenta' ? 'selected' : ''}>手直し</option>
+                    <option value="yellow" ${c.color === 'yellow' ? 'selected' : ''}>その他</option>
+                  </select>
+                  <input type="date" value="${escapeHtml(c.startDate)}" onchange="Importer.updateField('${c.uid}', 'startDate', this.value)" class="px-2 py-1 text-xs border border-ggray-300 rounded-lg bg-white">
+                  <span class="text-xs text-ggray-400">〜</span>
+                  <input type="date" value="${escapeHtml(c.endDate)}" onchange="Importer.updateField('${c.uid}', 'endDate', this.value)" class="px-2 py-1 text-xs border border-ggray-300 rounded-lg bg-white">
+                  ${c.isDuplicate ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 text-amber-800 border border-amber-300">重複注意</span>' : ''}
+                </div>
+                <input type="text" value="${escapeHtml(c.title)}" onchange="Importer.updateField('${c.uid}', 'title', this.value)" class="w-full px-2.5 py-1.5 text-xs sm:text-sm font-bold border border-ggray-300 rounded-lg bg-white">
+                <input type="text" value="${escapeHtml(c.memo)}" onchange="Importer.updateField('${c.uid}', 'memo', this.value)" placeholder="メモ・備考" class="w-full px-2.5 py-1 text-xs border border-ggray-200 rounded-lg bg-white">
+              </div>
+            </div>
+          </div>`;
+        }).join('');
+      },
+
+      applySelected() {
+        if (!Store.can('useImport')) {
+          App.showToast('この権限では取込反映を実行できません');
+          return;
+        }
+        const selected = this.candidates.filter(c => c.checked);
+        if (selected.length === 0) return;
+
+        selected.forEach((c, idx) => {
+          let s = c.startDate;
+          let e = c.endDate;
+          if (s > e) [s, e] = [e, s];
+          const dayAssignments = {};
+          DateUtil.eachDayStr(s, e).forEach(ds => { dayAssignments[ds] = []; });
+
+          const docs = [];
+          if (c.color === 'cyan' && c.url) {
+            docs.push({ id: `doc_imp_${Date.now()}_${idx}`, name: c.url, url: c.url, type: 'link' });
+          }
+          if (c.color === 'cyan' && Array.isArray(c.attachments)) {
+            c.attachments.forEach((att, aIdx) => {
+              docs.push({ id: `doc_att_${Date.now()}_${idx}_${aIdx}`, name: att.name, type: att.type || 'file' });
+            });
+          }
+
+          Store.events.push(Store.normalizeEvent({
+            id: `ev_imp_${Date.now()}_${idx}`,
+            title: c.title, startDate: s, endDate: e, color: c.color,
+            dayAssignments, dayWorkloads: {},
+            memo: c.memo || (c.url ? `リンク: ${c.url}` : ''),
+            documents: docs,
+            billingStatus: 'unbilled'
+          }));
+        });
+
+        Store.save();
+        this.candidates = this.candidates.filter(c => !c.checked);
+        this.renderList();
+        Modals.closeImport();
+        App.preserveScroll(() => App.renderAll());
+        App.showToast(`${selected.length}件の予定をカレンダーに反映しました`);
+      }
+    };
+
+    // ==========================================
+    // 6. CalendarView & 7. BanwariView
+    // ==========================================
+    const CalendarView = {
+      render() {
+        const stream = $('calendarStream');
+        if (stream) stream.innerHTML = Store.buildMonthStreamHtml('calendar');
+      },
+      loadMoreMonths(delta) {
+        if (delta < 0) Store.monthOffsetStart += delta;
+        else Store.monthOffsetEnd += delta;
+        App.preserveScroll(() => App.renderAll());
+      }
+    };
+
+    const BanwariView = {
+      setTeamFilter(team) {
+        Store.teamFilter = team;
+        this.renderPalette();
+      },
+
+      renderPalette() {
+        const el = $('banwariPalette');
+        const teamBar = $('banwariTeamFilterBar');
+        if (!el) return;
+        const canEdit = Store.can('editBanwari');
+        const helpEl = $('banwariHelpText');
+        if (helpEl) {
+          helpEl.textContent = canEdit
+            ? 'ドラッグ配置 / タップ解除 / 長押し人工編集'
+            : '閲覧専用（上下スクロールで日付移動）';
+        }
+
+        const teams = Store.getDistinctTeams();
+        if (teamBar) {
+          if (teams.length > 0) {
+            teamBar.classList.remove('hidden');
+            if (Store.teamFilter !== 'ALL' && !teams.includes(Store.teamFilter)) Store.teamFilter = 'ALL';
+            const pills = ['ALL', ...teams].map(t => {
+              const active = Store.teamFilter === t;
+              const label = t === 'ALL' ? '全員' : escapeHtml(t);
+              return `<button type="button" onclick="BanwariView.setTeamFilter('${escapeHtml(t)}')"
+                class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border transition shrink-0 ${active ? 'bg-ggray-900 text-white border-ggray-900' : 'bg-white text-ggray-600 border-ggray-300'}">
+                ${label}
+              </button>`;
+            }).join('');
+            teamBar.innerHTML = pills;
+          } else {
+            Store.teamFilter = 'ALL';
+            teamBar.classList.add('hidden');
+          }
+        }
+
+        const members = Store.getFilteredMembersForPalette();
+        el.innerHTML = members.map(m => {
+          const hex = CONFIG.MEMBER_COLORS[m.color]?.hex || '#64748b';
+          const cls = canEdit
+            ? 'touch-dot cursor-grab active:scale-95'
+            : 'touch-dot-readonly opacity-75 cursor-default';
+          const teamTag = m.team ? `<span class="text-[9px] font-bold text-ggray-400">${escapeHtml(m.team)}</span>` : '';
+          return `<div class="${cls} flex items-center gap-1.5 px-3 py-1.5 min-h-[38px] rounded-full bg-white border border-ggray-300 shadow-2xs shrink-0"
+            data-drag-type="palette" data-member-id="${m.id}">
+            <span class="w-5 h-5 rounded-full border-2 border-white shadow-2xs shrink-0" style="background:${hex}"></span>
+            <span class="text-xs font-extrabold text-ggray-800 whitespace-nowrap">${escapeHtml(m.name)}</span>
+            ${teamTag}
+          </div>`;
+        }).join('');
+      },
+
+      render() {
+        const stream = $('banwariStream');
+        if (stream) stream.innerHTML = Store.buildMonthStreamHtml('banwari');
+      },
+
+      loadMoreMonths(delta) {
+        CalendarView.loadMoreMonths(delta);
+      }
+    };
+
+    // ==========================================
+    // 8. AccountingView（経理管理・金額なし4ステータス）
+    // ==========================================
+    const AccountingView = {
+      setStatusFilter(st) {
+        if (!Store.can('viewAccounting')) return;
+        Store.billingStatusFilter = Store.billingStatusFilter === st ? 'all' : st;
+        this.render();
+      },
+
+      setPeriodFilter(period) {
+        if (!Store.can('viewAccounting')) return;
+        Store.billingPeriodFilter = period;
+        ['all', 'month', 'open'].forEach(p => {
+          const btn = $(`billPeriod${p[0].toUpperCase() + p.slice(1)}`);
+          if (!btn) return;
+          btn.className = p === period
+            ? 'px-2.5 py-1 rounded-lg bg-white text-gblue-600 shadow-2xs'
+            : 'px-2.5 py-1 rounded-lg text-ggray-600';
+        });
+        this.render();
+      },
+
+      updateStatus(evId, status) {
+        if (!Store.can('editAccounting')) return;
+        const ev = Store.events.find(e => e.id === evId);
+        if (!ev) return;
+        ev.billingStatus = status;
+        Store.save();
+        this.render();
+        App.showToast(`「${CONFIG.BILLING_STATUSES[status].label}」に更新しました`);
+      },
+
+      updateMeta(evId, field, val) {
+        if (!Store.can('editAccounting')) return;
+        const ev = Store.events.find(e => e.id === evId);
+        if (!ev) return;
+        ev[field] = val;
+        Store.save();
+      },
+
+      toggleExpand(evId) {
+        if (!Store.can('viewAccounting')) return;
+        if (Store.expandedBillingIds.has(evId)) Store.expandedBillingIds.delete(evId);
+        else Store.expandedBillingIds.add(evId);
+        this.render();
+      },
+
+      render() {
+        const summaryEl = $('billingSummaryCards');
+        const listEl = $('billingListContainer');
+        if (!summaryEl || !listEl) return;
+
+        if (!Store.can('viewAccounting')) {
+          summaryEl.innerHTML = '';
+          listEl.innerHTML = `<div class="bg-white border border-ggray-200 rounded-2xl p-8 text-center text-xs sm:text-sm font-bold text-ggray-500">経理管理画面は管理者のみ閲覧・操作できます。</div>`;
+          return;
+        }
+
+        const siteEvents = Store.events
+          .filter(ev => ev.color === 'cyan')
+          .sort((a, b) => b.startDate.localeCompare(a.startDate));
+
+        const counts = { unbilled: 0, negotiating: 0, billed: 0, paid: 0 };
+        siteEvents.forEach(ev => { counts[ev.billingStatus || 'unbilled']++; });
+
+        summaryEl.innerHTML = Object.entries(CONFIG.BILLING_STATUSES).map(([key, meta]) => {
+          const active = Store.billingStatusFilter === key;
+          return `<button type="button" onclick="AccountingView.setStatusFilter('${key}')"
+            class="p-2 rounded-xl border text-left transition flex flex-col justify-between ${active ? meta.summaryActive : meta.summaryInactive}">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-extrabold ${meta.titleColor}">${meta.label}</span>
+              <span class="material-symbols-outlined text-[15px] ${meta.iconColor}">${meta.icon}</span>
+            </div>
+            <div class="mt-1 text-base sm:text-lg font-extrabold text-ggray-900">${counts[key]}<span class="text-[11px] font-bold text-ggray-500 ml-0.5">件</span></div>
+          </button>`;
+        }).join('');
+
+        const filtered = siteEvents.filter(ev => {
+          const st = ev.billingStatus || 'unbilled';
+          if (Store.billingStatusFilter !== 'all' && st !== Store.billingStatusFilter) return false;
+          if (Store.billingPeriodFilter === 'month' && Store.visibleAnchorYm && !ev.startDate.startsWith(Store.visibleAnchorYm) && !ev.endDate.startsWith(Store.visibleAnchorYm)) return false;
+          if (Store.billingPeriodFilter === 'open' && st === 'paid') return false;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = `<div class="bg-white border border-dashed border-ggray-300 rounded-2xl p-8 text-center text-xs sm:text-sm text-ggray-500">該当する現場予定はありません。</div>`;
+          return;
+        }
+
+        listEl.innerHTML = filtered.map(ev => {
+          const st = ev.billingStatus || 'unbilled';
+          const meta = CONFIG.BILLING_STATUSES[st];
+          const wk = Store.calcEventWorkload(ev).total;
+          const expanded = Store.expandedBillingIds.has(ev.id);
+
+          const statusBtns = Object.entries(CONFIG.BILLING_STATUSES).map(([k, m]) => `
+            <button type="button" onclick="AccountingView.updateStatus('${ev.id}', '${k}')"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-extrabold border transition ${st === k ? m.activeBtnClass : 'bg-white text-ggray-700 border-ggray-300 hover:bg-ggray-50'}">
+              ${m.label}
+            </button>`).join('');
+
+          return `<div class="bg-white rounded-2xl border border-ggray-200 border-l-4 ${meta.cardBorderClass} p-3.5 shadow-2xs space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${meta.badgeClass}">${meta.label}</span>
+                  <span class="text-xs font-bold text-ggray-500">${DateUtil.formatShortRange(ev.startDate, ev.endDate)}</span>
+                  <span class="text-[11px] font-extrabold text-sky-900 bg-sky-50 px-2 py-0.5 rounded-md border border-sky-200">計 ${wk} 人工</span>
+                  ${ev.glueAmount ? `<span class="text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200">糊: ${escapeHtml(ev.glueAmount)}</span>` : ''}
+                </div>
+                <h3 onclick="Modals.openEditEvent('${ev.id}')" class="text-sm font-extrabold text-ggray-900 cursor-pointer hover:text-gblue-600">${escapeHtml(ev.title)}</h3>
+              </div>
+              <button type="button" onclick="AccountingView.toggleExpand('${ev.id}')" class="px-2.5 py-1 text-[11px] font-bold text-ggray-600 bg-ggray-100 hover:bg-ggray-200 rounded-lg shrink-0">
+                ${expanded ? '閉じる' : 'メモ・日付'}
+              </button>
+            </div>
+
+            <div class="grid grid-cols-4 gap-1.5">${statusBtns}</div>
+
+            ${expanded ? `<div class="pt-2 border-t border-ggray-100 grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] font-bold text-ggray-500 mb-0.5">請求日 / 入金予定日</label>
+                <input type="date" value="${escapeHtml(ev.billingDate || '')}" onchange="AccountingView.updateMeta('${ev.id}', 'billingDate', this.value)"
+                  class="w-full px-2.5 py-1.5 text-xs border border-ggray-300 rounded-lg">
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-ggray-500 mb-0.5">経理メモ（交渉状況・締日など）</label>
+                <input type="text" value="${escapeHtml(ev.billingNote || '')}" onchange="AccountingView.updateMeta('${ev.id}', 'billingNote', this.value)" placeholder="例：月末締め翌月末払い"
+                  class="w-full px-2.5 py-1.5 text-xs border border-ggray-300 rounded-lg">
+              </div>
+            </div>` : ''}
+          </div>`;
+        }).join('');
+      }
+    };
+
+    // ==========================================
+    // 9. DragController（指追従ドラッグ＆タップ解除＆450ms長押し編集）
+    // ==========================================
+    const DragController = {
+      state: null,
+      longPressTimer: null,
+      autoScrollRaf: null,
+      isInteracting: false,
+      isDragging: false,
+      lockedScrollTop: null,
+
+      init() {
+        document.addEventListener('touchstart', (e) => this.onStart(e), { passive: false });
+        document.addEventListener('touchmove', (e) => this.onMove(e), { passive: false });
+        document.addEventListener('touchend', (e) => this.onEnd(e), { passive: false });
+        document.addEventListener('touchcancel', () => this.cleanup());
+
+        document.addEventListener('mousedown', (e) => this.onStart(e));
+        document.addEventListener('mousemove', (e) => this.onMove(e));
+        document.addEventListener('mouseup', (e) => this.onEnd(e));
+      },
+
+      getPoint(e) {
+        if (e.touches?.[0]) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        if (e.changedTouches?.[0]) return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+        return { x: e.clientX, y: e.clientY };
+      },
+
+      setScrollLock(lock) {
+        const sc = $('banwariScrollContainer');
+        if (!sc) return;
+        if (lock) {
+          this.lockedScrollTop = sc.scrollTop;
+          sc.classList.add('scroll-locked');
+          sc.scrollTop = this.lockedScrollTop;
+        } else {
+          const savedTop = this.lockedScrollTop;
+          sc.classList.remove('scroll-locked');
+          if (savedTop !== null) sc.scrollTop = savedTop;
+          this.lockedScrollTop = null;
+        }
+      },
+
+      findNearestDropZone(x, y) {
+        const r = CONFIG.DROP_SNAP_RADIUS_PX;
+        const half = Math.round(r * 0.5);
+        const probeOffsets = [
+          [0, 0], [0, -half], [0, half], [-half, 0], [half, 0],
+          [-half, -half], [half, -half], [-half, half], [half, half],
+          [0, -r], [0, r], [-r, 0], [r, 0]
+        ];
+        let bestZone = null;
+        let bestDist = Infinity;
+
+        for (const [dx, dy] of probeOffsets) {
+          const el = document.elementFromPoint(x + dx, y + dy)?.closest('.banwari-event-dropzone');
+          if (el) {
+            const rect = el.getBoundingClientRect();
+            const dist = Math.hypot(x - (rect.left + rect.width / 2), y - (rect.top + rect.height / 2));
+            if (dist < bestDist) {
+              bestDist = dist;
+              bestZone = el;
+            }
+          }
+        }
+        if (bestZone) return bestZone;
+
+        const cell = document.elementFromPoint(x, y)?.closest('[data-banwari-cell-date]');
+        if (cell) {
+          const ds = cell.dataset.banwariCellDate;
+          const zonesOnDate = Array.from(document.querySelectorAll(`.banwari-event-dropzone[data-drop-date="${ds}"]`));
+          if (zonesOnDate.length === 1) return zonesOnDate[0];
+          if (zonesOnDate.length > 1) {
+            zonesOnDate.sort((a, b) => {
+              const ra = a.getBoundingClientRect();
+              const rb = b.getBoundingClientRect();
+              return Math.abs(y - (ra.top + ra.height / 2)) - Math.abs(y - (rb.top + rb.height / 2));
+            });
+            return zonesOnDate[0];
+          }
+        }
+        return null;
+      },
+
+      onStart(e) {
+        if (Store.activeView !== 'banwari' || !Store.can('editBanwari')) return;
+        const target = e.target.closest('.touch-dot');
+        if (!target) return;
+        if (e.type === 'mousedown' && e.button !== 0) return;
+
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+
+        const pt = this.getPoint(e);
+        const type = target.dataset.dragType;
+        const memberId = target.dataset.memberId;
+        const member = Store.getMemberById(memberId);
+        if (!member) return;
+
+        this.isInteracting = true;
+        this.isDragging = false;
+        this.setScrollLock(true);
+
+        this.state = {
+          type, memberId,
+          memberName: member.name,
+          memberHex: CONFIG.MEMBER_COLORS[member.color]?.hex || '#64748b',
+          sourceEventId: target.dataset.eventId || null,
+          sourceDate: target.dataset.date || null,
+          startX: pt.x, startY: pt.y,
+          lastX: pt.x, lastY: pt.y,
+          longPressTriggered: false
+        };
+
+        clearTimeout(this.longPressTimer);
+        if (type === 'assigned') {
+          this.longPressTimer = setTimeout(() => {
+            if (this.state && !this.isDragging && Store.can('editBanwari')) {
+              this.state.longPressTriggered = true;
+              const ctx = { eventId: this.state.sourceEventId, dateStr: this.state.sourceDate, memberId: this.state.memberId };
+              this.cleanup();
+              Modals.openWorkload(ctx.eventId, ctx.dateStr, ctx.memberId);
+            }
+          }, CONFIG.LONG_PRESS_MS);
+        }
+      },
+
+      onMove(e) {
+        if (!this.state) return;
+        if (e.cancelable) e.preventDefault();
+        const pt = this.getPoint(e);
+        this.state.lastX = pt.x;
+        this.state.lastY = pt.y;
+
+        if (!this.isDragging && Math.hypot(pt.x - this.state.startX, pt.y - this.state.startY) > CONFIG.DRAG_THRESHOLD_PX) {
+          this.isDragging = true;
+          clearTimeout(this.longPressTimer);
+          this.showGhost();
+          this.startAutoScrollLoop();
+        }
+
+        if (this.isDragging) {
+          this.updateGhostPosition(pt.x, pt.y);
+          this.highlightDropTarget(pt.x, pt.y);
+        }
+      },
+
+      onEnd(e) {
+        if (!this.state) return;
+        if (e.cancelable) e.preventDefault();
+        e.stopPropagation();
+        clearTimeout(this.longPressTimer);
+        const pt = this.getPoint(e);
+
+        if (this.isDragging) {
+          this.handleDrop(pt.x, pt.y);
+        } else if (!this.state.longPressTriggered && this.state.type === 'assigned') {
+          this.removeAssignmentByTap(this.state.sourceEventId, this.state.sourceDate, this.state.memberId);
+        }
+        this.cleanup();
+      },
+
+      removeAssignmentByTap(eventId, dateStr, memberId) {
+        if (!Store.can('editBanwari') || !eventId || !dateStr || !memberId) return;
+        const ev = Store.events.find(e => e.id === eventId);
+        if (!ev?.dayAssignments?.[dateStr]?.includes(memberId)) return;
+
+        ev.dayAssignments[dateStr] = ev.dayAssignments[dateStr].filter(id => id !== memberId);
+        delete ev.dayWorkloads[`${dateStr}_${memberId}`];
+        Store.save();
+        App.preserveScroll(() => App.renderAll());
+        App.showToast('メンバーを解除しました');
+      },
+
+      showGhost() {
+        const ghost = $('dragFloatingGhost');
+        if (!ghost || !this.state) return;
+        $('dragGhostCircle').style.background = this.state.memberHex;
+        $('dragGhostCircle').textContent = this.state.memberName.slice(0, 1);
+        $('dragGhostLabel').textContent = this.state.memberName;
+        ghost.classList.remove('hidden');
+        this.updateGhostPosition(this.state.lastX, this.state.lastY);
+      },
+
+      updateGhostPosition(x, y) {
+        const ghost = $('dragFloatingGhost');
+        if (ghost) {
+          ghost.style.left = `${x}px`;
+          ghost.style.top = `${y - 24}px`;
+        }
+      },
+
+      highlightDropTarget(x, y) {
+        document.querySelectorAll('.banwari-event-dropzone.ring-2').forEach(el => el.classList.remove('ring-2', 'ring-gblue-500', 'bg-white/60'));
+        const el = this.findNearestDropZone(x, y);
+        if (el) el.classList.add('ring-2', 'ring-gblue-500', 'bg-white/60');
+      },
+
+      startAutoScrollLoop() {
+        cancelAnimationFrame(this.autoScrollRaf);
+        const step = () => {
+          if (!this.isDragging || !this.state) return;
+          const sc = $('banwariScrollContainer');
+          if (sc) {
+            const rect = sc.getBoundingClientRect();
+            const y = this.state.lastY;
+            if (y < rect.top + 36) {
+              sc.scrollTop -= 5;
+              this.lockedScrollTop = sc.scrollTop;
+            } else if (y > rect.bottom - 36) {
+              sc.scrollTop += 5;
+              this.lockedScrollTop = sc.scrollTop;
+            }
+          }
+          this.autoScrollRaf = requestAnimationFrame(step);
+        };
+        this.autoScrollRaf = requestAnimationFrame(step);
+      },
+
+      handleDrop(x, y) {
+        if (!Store.can('editBanwari')) return;
+        const zone = this.findNearestDropZone(x, y);
+        const { type, memberId, sourceEventId, sourceDate } = this.state;
+
+        if (!zone) {
+          if (type === 'assigned' && sourceEventId && sourceDate) {
+            this.removeAssignmentByTap(sourceEventId, sourceDate, memberId);
+          }
+          return;
+        }
+
+        const targetEventId = zone.dataset.dropEventId;
+        const targetDate = zone.dataset.dropDate;
+        const targetEv = Store.events.find(ev => ev.id === targetEventId);
+        if (!targetEv) return;
+
+        let carriedWorkload = 1;
+        if (type === 'assigned' && sourceEventId && sourceDate) {
+          const srcEv = Store.events.find(ev => ev.id === sourceEventId);
+          if (srcEv) {
+            carriedWorkload = Store.getWorkloadValue(srcEv, sourceDate, memberId);
+            if (sourceEventId === targetEventId && sourceDate === targetDate) return;
+            srcEv.dayAssignments[sourceDate] = (srcEv.dayAssignments[sourceDate] || []).filter(id => id !== memberId);
+            delete srcEv.dayWorkloads[`${sourceDate}_${memberId}`];
+          }
+        }
+
+        if (!Array.isArray(targetEv.dayAssignments[targetDate])) targetEv.dayAssignments[targetDate] = [];
+        if (!targetEv.dayAssignments[targetDate].includes(memberId)) {
+          targetEv.dayAssignments[targetDate].push(memberId);
+        }
+        if (carriedWorkload !== 1) {
+          targetEv.dayWorkloads[`${targetDate}_${memberId}`] = carriedWorkload;
+        }
+
+        Store.save();
+        App.preserveScroll(() => App.renderAll());
+      },
+
+      cleanup() {
+        clearTimeout(this.longPressTimer);
+        cancelAnimationFrame(this.autoScrollRaf);
+        document.querySelectorAll('.banwari-event-dropzone.ring-2').forEach(el => el.classList.remove('ring-2', 'ring-gblue-500', 'bg-white/60'));
+        $('dragFloatingGhost')?.classList.add('hidden');
+        this.state = null;
+        this.isDragging = false;
+        this.setScrollLock(false);
+        setTimeout(() => { this.isInteracting = false; }, 60);
+      }
+    };
+
+    // ==========================================
+    // 10. Modals（予定編集・完了報告・資料・人工編集・メンバー・取込）
+    // ==========================================
+    const Modals = {
+      selectedMemberIds: [],
+      editingDocs: [],
+      activeGenbaPanel: null,
+      workloadCtx: null,
+
+      openNewEvent(dateStr) {
+        $('eventModalTitle').textContent = '予定を追加';
+        $('eventId').value = '';
+        $('eventTitleInput').value = '';
+        $('eventStartDate').value = dateStr;
+        $('eventEndDate').value = dateStr;
+        $('eventMemoInput').value = '';
+        $('glueAmountInput').value = '';
+        $('deleteEventBtn').classList.add('hidden');
+        this.selectedMemberIds = [];
+        this.editingDocs = [];
+        this.activeGenbaPanel = null;
+        this.selectCategory('cyan');
+        this.renderMemberSelector();
+        this.renderDocs();
+        this.refreshGenbaWorkloadSummary();
+        this.showModal('eventModal');
+      },
+
+      openEditEvent(evId) {
+        const ev = Store.events.find(e => e.id === evId);
+        if (!ev) return;
+        $('eventModalTitle').textContent = '予定を編集';
+        $('eventId').value = ev.id;
+        $('eventTitleInput').value = ev.title;
+        $('eventStartDate').value = ev.startDate;
+        $('eventEndDate').value = ev.endDate;
+        $('eventMemoInput').value = ev.memo || '';
+        $('glueAmountInput').value = ev.glueAmount || '';
+        $('deleteEventBtn').classList.remove('hidden');
+
+        const allAssigned = new Set();
+        Object.values(ev.dayAssignments || {}).forEach(arr => (arr || []).forEach(id => allAssigned.add(id)));
+        this.selectedMemberIds = [...allAssigned];
+        this.editingDocs = Array.isArray(ev.documents) ? ev.documents.map(d => ({ ...d })) : [];
+        this.activeGenbaPanel = null;
+
+        this.selectCategory(ev.color || 'cyan');
+        this.renderMemberSelector();
+        this.renderDocs();
+        this.refreshGenbaWorkloadSummary(ev);
+        this.showModal('eventModal');
+      },
+
+      closeEvent() { this.hideModal('eventModal'); },
+
+      selectCategory(cat) {
+        $('eventCategory').value = cat;
+        Object.entries(CONFIG.CATEGORIES).forEach(([key, meta]) => {
+          const btn = $(`catBtn_${key}`);
+          if (btn) btn.className = `py-2 px-2 rounded-xl border text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition ${key === cat ? meta.btnActive : meta.btnInactive}`;
+        });
+        $('genbaOnlySection').classList.toggle('hidden', cat !== 'cyan');
+        this.updateGenbaPanelVisibility();
+      },
+
+      toggleGenbaPanel(panel) {
+        this.activeGenbaPanel = this.activeGenbaPanel === panel ? null : panel;
+        this.updateGenbaPanelVisibility();
+      },
+
+      updateGenbaPanelVisibility() {
+        $('panelCompletion').classList.toggle('hidden', this.activeGenbaPanel !== 'completion');
+        $('panelDocs').classList.toggle('hidden', this.activeGenbaPanel !== 'docs');
+      },
+
+      renderMemberSelector() {
+        const container = $('eventMemberCheckboxes');
+        if (!container) return;
+        const canAssign = Store.can('assignMembers');
+        const activeMembers = Store.getActiveMembers();
+
+        container.innerHTML = activeMembers.map(m => {
+          const selected = this.selectedMemberIds.includes(m.id);
+          const hex = CONFIG.MEMBER_COLORS[m.color]?.hex || '#64748b';
+          const stateCls = selected
+            ? 'bg-gblue-50 border-gblue-500 text-gblue-700 ring-1 ring-gblue-300'
+            : 'bg-white border-ggray-300 text-ggray-700';
+          const lockCls = canAssign ? '' : 'opacity-65 cursor-not-allowed';
+          return `<button type="button" ${canAssign ? `onclick="Modals.toggleEventMember('${m.id}')"` : 'disabled'}
+            class="px-3 py-1.5 rounded-full text-xs font-extrabold border flex items-center gap-1.5 transition ${stateCls} ${lockCls}">
+            <span class="w-3 h-3 rounded-full" style="background:${hex}"></span>
+            <span>${escapeHtml(m.name)}</span>
+          </button>`;
+        }).join('') + (!canAssign ? '<span class="w-full text-[11px] font-bold text-ggray-500 mt-0.5">※現場スタッフ権限では担当メンバーの変更はできません</span>' : '');
+      },
+
+      toggleEventMember(mid) {
+        if (!Store.can('assignMembers')) return;
+        this.selectedMemberIds = this.selectedMemberIds.includes(mid)
+          ? this.selectedMemberIds.filter(id => id !== mid)
+          : [...this.selectedMemberIds, mid];
+        this.renderMemberSelector();
+        this.refreshGenbaWorkloadSummary();
+      },
+
+      refreshGenbaWorkloadSummary(existingEv = null) {
+        const target = existingEv || Store.events.find(e => e.id === $('eventId').value);
+        const sDate = $('eventStartDate').value;
+        const eDate = $('eventEndDate').value;
+        if (!sDate || !eDate) return;
+
+        const total = target
+          ? Store.calcEventWorkload(target).total
+          : DateUtil.eachDayStr(sDate, eDate).length * this.selectedMemberIds.length;
+        $('genbaAutoWorkloadBadge').textContent = `合計 ${total} 人工`;
+        $('panelCompletionWorkloadText').textContent = `${total} 人工`;
+      },
+
+      handleDocUpload(e) {
+        Array.from(e.target.files || []).forEach((f, idx) => {
+          this.editingDocs.push({ id: `doc_${Date.now()}_${idx}`, name: f.name, type: f.type || 'file' });
+        });
+        e.target.value = '';
+        this.renderDocs();
+      },
+
+      removeDoc(idx) {
+        this.editingDocs.splice(idx, 1);
+        this.renderDocs();
+      },
+
+      renderDocs() {
+        $('docCountBadge').textContent = String(this.editingDocs.length);
+        const list = $('docListContainer');
+        if (!list) return;
+        if (!this.editingDocs.length) {
+          list.innerHTML = `<div class="text-[11px] text-ggray-400 text-center py-2">添付された資料はありません</div>`;
+          return;
+        }
+        list.innerHTML = this.editingDocs.map((d, idx) => `
+          <div class="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-ggray-50 rounded-lg border border-ggray-200 text-xs">
+            ${d.url ? `<a href="${escapeHtml(d.url)}" target="_blank" rel="noopener noreferrer" class="text-gblue-600 font-bold underline truncate">${escapeHtml(d.name)}</a>` : `<span class="font-bold text-ggray-800 truncate">${escapeHtml(d.name)}</span>`}
+            <button type="button" onclick="Modals.removeDoc(${idx})" class="text-red-500 hover:text-red-700 font-bold shrink-0">削除</button>
+          </div>`).join('');
+      },
+
+      saveEvent(e) {
+        e.preventDefault();
+        const id = $('eventId').value;
+        const title = $('eventTitleInput').value.trim();
+        let startDate = $('eventStartDate').value;
+        let endDate = $('eventEndDate').value;
+        if (!title || !startDate || !endDate) return;
+        if (startDate > endDate) [startDate, endDate] = [endDate, startDate];
+
+        const color = $('eventCategory').value;
+        const memo = $('eventMemoInput').value.trim();
+        const glueAmount = color === 'cyan' ? $('glueAmountInput').value.trim() : '';
+        const days = DateUtil.eachDayStr(startDate, endDate);
+        const canAssign = Store.can('assignMembers');
+
+        if (id) {
+          const ev = Store.events.find(x => x.id === id);
+          if (ev) {
+            ev.title = title; ev.startDate = startDate; ev.endDate = endDate;
+            ev.color = color; ev.memo = memo; ev.glueAmount = glueAmount;
+            ev.documents = color === 'cyan' ? this.editingDocs : [];
+            days.forEach(ds => {
+              if (!canAssign) {
+                if (!Array.isArray(ev.dayAssignments[ds])) ev.dayAssignments[ds] = [];
+                return;
+              }
+              const filtered = (ev.dayAssignments[ds] || []).filter(mid => this.selectedMemberIds.includes(mid));
+              this.selectedMemberIds.forEach(mid => { if (!filtered.includes(mid)) filtered.push(mid); });
+              ev.dayAssignments[ds] = filtered;
+            });
+          }
+        } else {
+          const dayAssignments = {};
+          const initialMembers = canAssign ? [...this.selectedMemberIds] : [];
+          days.forEach(ds => { dayAssignments[ds] = [...initialMembers]; });
+          Store.events.push(Store.normalizeEvent({
+            id: `ev_${Date.now()}`, title, startDate, endDate, color,
+            dayAssignments, dayWorkloads: {}, memo, glueAmount,
+            documents: color === 'cyan' ? this.editingDocs : []
+          }));
+        }
+
+        Store.save();
+        this.closeEvent();
+        App.preserveScroll(() => App.renderAll());
+        App.showToast('予定を保存しました');
+      },
+
+      deleteEvent() {
+        const id = $('eventId').value;
+        if (!id) return;
+        Store.events = Store.events.filter(e => e.id !== id);
+        Store.save();
+        this.closeEvent();
+        App.preserveScroll(() => App.renderAll());
+        App.showToast('予定を削除しました');
+      },
+
+      openWorkload(eventId, dateStr, memberId) {
+        if (!Store.can('editBanwari')) return;
+        const ev = Store.events.find(e => e.id === eventId);
+        const member = Store.getMemberById(memberId);
+        if (!ev || !member) return;
+        this.workloadCtx = { eventId, dateStr, memberId };
+        const currentWk = Store.getWorkloadValue(ev, dateStr, memberId);
+
+        $('workloadModalInfo').innerHTML = `<div class="font-extrabold text-ggray-900">${escapeHtml(ev.title)}</div>
+          <div class="mt-0.5 text-ggray-600">${dateStr} ／ 担当：<strong>${escapeHtml(member.name)}</strong>（現在 ${currentWk} 人工）</div>`;
+
+        $('workloadChoiceButtons').innerHTML = CONFIG.WORKLOAD_CHOICES.map(val => `
+          <button type="button" onclick="Modals.setWorkload(${val})"
+            class="py-2.5 rounded-xl text-sm font-extrabold border transition ${val === currentWk ? 'bg-gblue-500 text-white border-gblue-600 shadow-2xs' : 'bg-white text-ggray-800 border-ggray-300 hover:bg-ggray-50'}">
+            ${val} 人工
+          </button>`).join('');
+        this.showModal('workloadModal');
+      },
+
+      closeWorkload() {
+        this.workloadCtx = null;
+        this.hideModal('workloadModal');
+      },
+
+      setWorkload(val) {
+        if (!Store.can('editBanwari') || !this.workloadCtx) return;
+        const { eventId, dateStr, memberId } = this.workloadCtx;
+        const ev = Store.events.find(e => e.id === eventId);
+        if (ev) {
+          if (val === 1) delete ev.dayWorkloads[`${dateStr}_${memberId}`];
+          else ev.dayWorkloads[`${dateStr}_${memberId}`] = val;
+          Store.save();
+          App.preserveScroll(() => App.renderAll());
+          App.showToast(`${val} 人工に設定しました`);
+        }
+        this.closeWorkload();
+      },
+
+      removeAssignedDot() {
+        if (!Store.can('editBanwari') || !this.workloadCtx) return;
+        const { eventId, dateStr, memberId } = this.workloadCtx;
+        DragController.removeAssignmentByTap(eventId, dateStr, memberId);
+        this.closeWorkload();
+      },
+
+      renderMembersView() {
+        const canManage = Store.can('editMembers');
+        $('memberAddFormBox')?.classList.toggle('hidden', !canManage);
+        $('syncBackupCard')?.classList.toggle('hidden', !canManage);
+
+        const activeMembers = Store.getActiveMembers();
+        const badge = $('memberCountBadge');
+        if (badge) badge.textContent = `${activeMembers.length}名`;
+
+        const list = $('membersListContainer');
+        if (!list) return;
+        list.innerHTML = activeMembers.map(m => {
+          const meta = CONFIG.MEMBER_COLORS[m.color] || CONFIG.MEMBER_COLORS.gray;
+          const teamHtml = m.team
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-white/80 border border-black/10">${escapeHtml(m.team)}</span>`
+            : '';
+          const delBtn = canManage
+            ? `<button type="button" onclick="Modals.deleteMember('${m.id}')" class="px-2.5 py-1 text-xs font-bold text-red-600 bg-white/80 hover:bg-white rounded-lg border border-red-200">削除</button>`
+            : '';
+          return `<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${meta.bgSoft}">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="w-6 h-6 rounded-full border-2 border-white shadow-2xs shrink-0" style="background:${meta.hex}"></span>
+              <span class="text-sm font-extrabold truncate">${escapeHtml(m.name)}</span>
+              ${teamHtml}
+              <span class="text-xs opacity-75 shrink-0">（${meta.label}）</span>
+            </div>
+            ${delBtn}
+          </div>`;
+        }).join('');
+      },
+
+      addMember() {
+        if (!Store.can('editMembers')) {
+          App.showToast('メンバー追加は管理者のみ実行できます');
+          return;
+        }
+        const name = $('newMemberName').value.trim();
+        const team = ($('newMemberTeam')?.value || '').trim();
+        const color = $('newMemberColor').value;
+        if (!name) return;
+
+        Store.members.push(Store.normalizeMember({
+          id: `m_${Date.now()}`,
+          name,
+          team,
+          color,
+          active: true
+        }));
+        $('newMemberName').value = '';
+        if ($('newMemberTeam')) $('newMemberTeam').value = '';
+        Store.save();
+        this.renderMembersView();
+        BanwariView.renderPalette();
+        App.showToast(`「${name}」を追加しました`);
+      },
+
+      deleteMember(mid) {
+        if (!Store.can('editMembers')) {
+          App.showToast('メンバー削除は管理者のみ実行できます');
+          return;
+        }
+        Store.members = Store.members.filter(m => m.id !== mid);
+        Store.save();
+        this.renderMembersView();
+        BanwariView.renderPalette();
+        App.renderAll();
+      },
+
+      openImport() {
+        if (!Store.can('useImport')) {
+          App.showToast('この権限では取込機能を使用できません');
+          return;
+        }
+        this.showModal('importModal');
+        Importer.renderList();
+      },
+
+      closeImport() { this.hideModal('importModal'); },
+
+      showModal(id) {
+        const el = $(id);
+        if (!el) return;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      },
+
+      hideModal(id) {
+        const el = $(id);
+        if (!el) return;
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    };
+
+    // ==========================================
+    // 11. App（権限反映・画面切替・スクロール同期・スワイプ制御）
+    // ==========================================
+    const App = {
+      toastTimer: null,
+
+      showToast(msg) {
+        const el = $('toastNotification');
+        const txt = $('toastMessage');
+        if (!el || !txt) return;
+        txt.textContent = msg;
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+        clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => {
+          el.classList.add('hidden');
+          el.classList.remove('flex');
+        }, 2600);
+      },
+
+      applyRolePermissions() {
+        const sel = $('roleSwitcherSelect');
+        if (sel && sel.value !== Store.role) sel.value = Store.role;
+
+        const canImport = Store.can('useImport');
+        const canBilling = Store.can('viewAccounting');
+
+        $('headerImportBtn')?.classList.toggle('hidden', !canImport);
+        if (!canImport) Modals.closeImport();
+
+        const billingTab = $('tabBtnBilling');
+        const navBar = $('modeTabsBar');
+        if (billingTab) billingTab.classList.toggle('hidden', !canBilling);
+        if (navBar) {
+          navBar.classList.toggle('grid-cols-3', canBilling);
+          navBar.classList.toggle('grid-cols-2', !canBilling);
+        }
+
+        if (!canBilling && Store.activeView === 'billing') {
+          Store.activeView = 'calendar';
+        }
+      },
+
+      setRole(nextRole) {
+        if (!CONFIG.ROLES[nextRole]) return;
+        Store.role = nextRole;
+        Store.save();
+        this.applyRolePermissions();
+        this.switchView(Store.activeView);
+        BanwariView.renderPalette();
+        this.preserveScroll(() => this.renderAll());
+        this.showToast(`権限を「${CONFIG.ROLES[nextRole].label}」に切り替えました`);
+      },
+
+      renderWeekdayHeaders() {
+        const cells = CONFIG.WEEKDAYS.map((w, i) => {
+          const color = i === 0 ? 'text-red-500' : (i === 6 ? 'text-blue-600' : 'text-ggray-600');
+          return `<div class="py-1.5 text-center text-[11px] font-extrabold ${color}">${w}</div>`;
+        }).join('');
+        $('calWeekdayHeader').innerHTML = cells;
+        $('banwariWeekdayHeader').innerHTML = cells;
+      },
+
+      renderAll() {
+        CalendarView.render();
+        BanwariView.render();
+        AccountingView.render();
+        Modals.renderMembersView();
+      },
+
+      getActiveScroller() {
+        if (Store.activeView === 'calendar') return $('calendarScrollContainer');
+        if (Store.activeView === 'banwari') return $('banwariScrollContainer');
+        return null;
+      },
+
+      getVisibleAnchorInfo() {
+        const sc = this.getActiveScroller();
+        if (!sc) return { ym: Store.visibleAnchorYm, offsetTop: 0 };
+        const scRect = sc.getBoundingClientRect();
+        const selector = Store.activeView === 'calendar' ? '.month-block' : '.banwari-month-block';
+        for (const el of sc.querySelectorAll(selector)) {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > scRect.top + 24) {
+            return { ym: el.dataset.ym || Store.visibleAnchorYm, offsetTop: r.top - scRect.top };
+          }
+        }
+        return { ym: Store.visibleAnchorYm, offsetTop: 0 };
+      },
+
+      preserveScroll(renderFn) {
+        const sc = this.getActiveScroller();
+        const prevTop = sc ? sc.scrollTop : 0;
+        renderFn();
+        if (sc) sc.scrollTop = prevTop;
+      },
+
+      scrollToYm(ym, smooth = false) {
+        if (!ym) return;
+        const sc = this.getActiveScroller();
+        if (!sc) return;
+        const selector = Store.activeView === 'calendar' ? `.month-block[data-ym="${ym}"]` : `.banwari-month-block[data-ym="${ym}"]`;
+        const target = sc.querySelector(selector);
+        if (target) sc.scrollTo({ top: target.offsetTop, behavior: smooth ? 'smooth' : 'auto' });
+      },
+
+      updateMonthLabels(ym) {
+        if (!ym) return;
+        const [y, m] = ym.split('-').map(Number);
+        $('currentMonthLabel').textContent = `${y}年 ${m}月`;
+        const bLabel = $('banwariRangeLabel');
+        if (bLabel) bLabel.textContent = `${y}年 ${m}月（1ヶ月表示）`;
+      },
+
+      goToday() {
+        const today = DateUtil.today();
+        const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+        Store.visibleAnchorYm = ym;
+        this.updateMonthLabels(ym);
+
+        if (Store.activeView === 'banwari' || Store.activeView === 'calendar') {
+          this.scrollToYm(ym, true);
+        } else {
+          this.switchView('calendar');
+          this.scrollToYm(ym, true);
+        }
+      },
+
+      switchView(viewName) {
+        if (viewName === 'billing' && !Store.can('viewAccounting')) {
+          this.showToast('この権限では経理管理画面を表示できません');
+          viewName = 'calendar';
+        }
+
+        const prevAnchor = this.getVisibleAnchorInfo();
+        if (prevAnchor.ym) Store.visibleAnchorYm = prevAnchor.ym;
+        Store.activeView = viewName;
+
+        const views = { calendar: 'calendarView', banwari: 'banwariView', billing: 'billingView', members: 'membersView' };
+        Object.entries(views).forEach(([k, id]) => {
+          const el = $(id);
+          if (!el) return;
+          el.classList.toggle('hidden', k !== viewName);
+          el.classList.toggle('flex', k === viewName && k !== 'members');
+        });
+
+        const isMembers = viewName === 'members';
+        $('headerMembersBtn').classList.toggle('hidden', isMembers);
+        $('headerBackCalBtn').classList.toggle('hidden', !isMembers);
+        $('modeTabsBar').classList.toggle('hidden', isMembers);
+
+        const tabMap = { calendar: 'tabBtnCalendar', banwari: 'tabBtnBanwari', billing: 'tabBtnBilling' };
+        Object.entries(tabMap).forEach(([k, id]) => {
+          const btn = $(id);
+          if (!btn) return;
+          btn.className = k === viewName
+            ? 'py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 bg-white text-gblue-600 shadow-2xs'
+            : 'py-1.5 px-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center justify-center gap-1 text-ggray-600 hover:text-ggray-900';
+        });
+
+        this.updateMonthLabels(Store.visibleAnchorYm);
+
+        if (viewName === 'banwari' || viewName === 'calendar') {
+          requestAnimationFrame(() => this.scrollToYm(Store.visibleAnchorYm, false));
+        } else if (viewName === 'billing') {
+          AccountingView.render();
+        } else if (viewName === 'members') {
+          Modals.renderMembersView();
+        }
+      },
+
+      initScrollSync() {
+        ['calendarScrollContainer', 'banwariScrollContainer'].forEach(id => {
+          const sc = $(id);
+          if (!sc) return;
+          sc.addEventListener('scroll', () => {
+            const info = this.getVisibleAnchorInfo();
+            if (info.ym && info.ym !== Store.visibleAnchorYm) {
+              Store.visibleAnchorYm = info.ym;
+              this.updateMonthLabels(info.ym);
+            }
+          }, { passive: true });
+        });
+      },
+
+      initSwipeGesture() {
+        let sx = 0, sy = 0, tracking = false;
+
+        document.addEventListener('touchstart', (e) => {
+          if (DragController.isInteracting || e.target.closest('.touch-dot')) {
+            tracking = false;
+            return;
+          }
+          const order = Store.can('viewAccounting')
+            ? ['calendar', 'banwari', 'billing']
+            : ['calendar', 'banwari'];
+          if (!order.includes(Store.activeView)) return;
+          const t = e.touches[0];
+          sx = t.clientX;
+          sy = t.clientY;
+          tracking = true;
+        }, { passive: true });
+
+        document.addEventListener('touchend', (e) => {
+          if (!tracking || DragController.isInteracting) {
+            tracking = false;
+            return;
+          }
+          tracking = false;
+          const order = Store.can('viewAccounting')
+            ? ['calendar', 'banwari', 'billing']
+            : ['calendar', 'banwari'];
+          const t = e.changedTouches[0];
+          const dx = t.clientX - sx;
+          const dy = t.clientY - sy;
+          if (Math.abs(dx) < 68 || Math.abs(dx) < Math.abs(dy) * 1.6) return;
+
+          const curIdx = order.indexOf(Store.activeView);
+          if (dx < 0 && curIdx < order.length - 1) this.switchView(order[curIdx + 1]);
+          else if (dx > 0 && curIdx > 0) this.switchView(order[curIdx - 1]);
+        }, { passive: true });
+      }
+    };
+
+    // ==========================================
+    // 12. アプリ起動エントリーポイント
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      const today = DateUtil.today();
+      const ym = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}`;
+      Store.visibleAnchorYm = ym;
+      App.updateMonthLabels(ym);
+
+      App.renderWeekdayHeaders();
+      Store.load();
+      App.applyRolePermissions();
+      App.renderAll();
+      BanwariView.renderPalette();
+      App.initScrollSync();
+      App.initSwipeGesture();
+      DragController.init();
+      CloudAuth.bootstrapAuthGate();
+
+      const alignToday = () => App.scrollToYm(ym, false);
+      requestAnimationFrame(() => requestAnimationFrame(alignToday));
+      setTimeout(alignToday, 100);
+    });
+  </script>
+</body>
+</html>
