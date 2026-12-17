@@ -1,14 +1,531 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" translate="no">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>接続テスト</title>
+  <meta name="google" content="notranslate" />
+  <title>ダイヤ内装 業務管理</title>
+  <style>
+    :root {
+      --bg: #f3f6f5;
+      --card: #ffffff;
+      --primary: #0f766e;
+      --primary-hover: #115e59;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --danger-bg: #fef2f2;
+      --danger-text: #b91c1c;
+      --danger-border: #fecaca;
+      --ok-bg: #f0fdf4;
+      --ok-text: #15803d;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .hidden { display: none !important; }
+
+    /* ログイン画面 */
+    .login-wrap {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .login-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 28px 24px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+      border: 1px solid #e2e8f0;
+    }
+    .login-title {
+      margin: 0 0 4px;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .login-sub {
+      margin: 0 0 20px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #334155;
+    }
+    .field input {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #fff;
+      color: var(--text);
+    }
+    .field input:focus {
+      outline: 2px solid rgba(15, 118, 110, 0.25);
+      border-color: var(--primary);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      touch-action: manipulation;
+      transition: background 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+    .btn-primary {
+      width: 100%;
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+    .btn-secondary {
+      background: #f1f5f9;
+      color: #1e293b;
+      border-color: #cbd5e1;
+      padding: 9px 14px;
+      font-size: 13px;
+    }
+    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+
+    .login-footer {
+      margin-top: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .status-note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .alert {
+      margin-bottom: 14px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      border: 1px solid transparent;
+      word-break: break-word;
+    }
+    .alert-error {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+    }
+    .alert-ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+      border-color: #bbf7d0;
+    }
+
+    /* モーダル */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 9999;
+    }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      background: #fff;
+      border-radius: 16px;
+      padding: 22px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+      max-height: 90dvh;
+      overflow-y: auto;
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+
+    /* アプリ画面 */
+    .app-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+    }
+    .badge {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .app-main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 16px 48px;
+    }
+    .panel {
+      background: #fff;
+      border-radius: 14px;
+      padding: 18px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 16px;
+    }
+    .panel h2 {
+      margin: 0 0 8px;
+      font-size: 16px;
+    }
+    .muted { color: var(--muted); font-size: 13px; }
+  </style>
 </head>
-<body style="font-family:sans-serif; padding:40px 20px; text-align:center;">
-  <h2>ダイヤ内装 接続テスト</h2>
-  <button onclick="alert('反応しました！ボタンは正常です')" style="padding:14px 24px; font-size:16px; background:#0f766e; color:#fff; border:none; border-radius:8px;">
-    テストボタンを押す
-  </button>
+<body class="notranslate">
+
+  <!-- ログイン画面 -->
+  <div id="loginView" class="login-wrap">
+    <div class="login-card">
+      <h1 class="login-title">ダイヤ内装 業務管理</h1>
+      <p class="login-sub">Supabaseクラウド同期・ログイン</p>
+
+      <div id="loginAlert" class="alert alert-error hidden"></div>
+
+      <form id="loginForm" onsubmit="return handleLoginSubmit(event);">
+        <div class="field">
+          <label for="loginEmail">メールアドレス</label>
+          <input id="loginEmail" type="email" autocomplete="email" placeholder="example@gmail.com" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">パスワード</label>
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="パスワードを入力" required />
+        </div>
+        <button id="loginBtn" type="submit" class="btn btn-primary" onclick="handleLoginClick(event);">
+          ログイン
+        </button>
+      </form>
+
+      <div class="login-footer">
+        <span id="connStatusText" class="status-note">接続先を確認中...</span>
+        <button id="openSettingsBtn" type="button" class="btn btn-secondary" onclick="openSupabaseModal();">
+          Supabase設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Supabase接続設定モーダル -->
+  <div id="supabaseModal" class="modal-backdrop hidden" onclick="handleBackdropClick(event);">
+    <div class="modal-card" onclick="event.stopPropagation();">
+      <div class="modal-header">
+        <h2 class="modal-title">Supabase接続設定</h2>
+        <button type="button" class="btn btn-secondary" onclick="closeSupabaseModal();">閉じる</button>
+      </div>
+
+      <div id="modalAlert" class="alert hidden"></div>
+
+      <div class="field">
+        <label for="sbUrlInput">Project URL</label>
+        <input id="sbUrlInput" type="url" placeholder="https://xxxx.supabase.co" />
+      </div>
+      <div class="field">
+        <label for="sbKeyInput">Publishable key / anon key</label>
+        <input id="sbKeyInput" type="text" placeholder="eyJ... または sb_publishable_..." />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="closeSupabaseModal();">キャンセル</button>
+        <button type="button" class="btn btn-primary" style="width:auto;" onclick="saveSupabaseConfig();">
+          接続設定を保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ログイン後メイン画面 -->
+  <div id="appView" class="hidden">
+    <header class="app-header">
+      <div class="app-brand">
+        <span>ダイヤ内装 業務管理</span>
+        <span id="roleBadge" class="badge">接続中</span>
+      </div>
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="btn btn-secondary" onclick="openSupabaseModal();">Supabase設定</button>
+        <button type="button" class="btn btn-secondary" onclick="handleLogout();">ログアウト</button>
+      </div>
+    </header>
+    <main class="app-main">
+      <div class="panel">
+        <h2>ログイン完了</h2>
+        <p id="userInfoText" class="muted" style="margin:0;">ユーザー情報を読み込みました。</p>
+      </div>
+      <div id="appContentPanel" class="panel">
+        <h2>業務管理メニュー</h2>
+        <p class="muted" style="margin:0;">Supabase認証に成功しました。必要に応じてここから各機能へ進めます。</p>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const STORAGE_URL_KEY = "daiya_supabase_url";
+    const STORAGE_KEY_KEY = "daiya_supabase_key";
+    let sbClient = null;
+    let supabaseScriptLoading = null;
+
+    function getSavedConfig() {
+      try {
+        const url = (localStorage.getItem(STORAGE_URL_KEY) || "").trim();
+        const key = (localStorage.getItem(STORAGE_KEY_KEY) || "").trim();
+        return { url, key };
+      } catch (e) {
+        return { url: "", key: "" };
+      }
+    }
+
+    function showLoginAlert(msg) {
+      const el = document.getElementById("loginAlert");
+      if (!el) return;
+      if (!msg) {
+        el.textContent = "";
+        el.classList.add("hidden");
+      } else {
+        el.textContent = msg;
+        el.classList.remove("hidden");
+      }
+    }
+
+    function showModalAlert(msg, isOk) {
+      const el = document.getElementById("modalAlert");
+      if (!el) return;
+      el.className = "alert " + (isOk ? "alert-ok" : "alert-error");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+    }
+
+    function updateStatusBadge() {
+      const { url, key } = getSavedConfig();
+      const statusEl = document.getElementById("connStatusText");
+      if (!statusEl) return;
+      if (url && key) {
+        statusEl.textContent = "接続先：設定済み";
+      } else {
+        statusEl.textContent = "初回のみ接続先を設定";
+      }
+    }
+
+    function openSupabaseModal() {
+      showLoginAlert("");
+      const modal = document.getElementById("supabaseModal");
+      const modalAlert = document.getElementById("modalAlert");
+      if (modalAlert) modalAlert.classList.add("hidden");
+
+      const { url, key } = getSavedConfig();
+      const urlInput = document.getElementById("sbUrlInput");
+      const keyInput = document.getElementById("sbKeyInput");
+      if (urlInput) urlInput.value = url;
+      if (keyInput) keyInput.value = key;
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeSupabaseModal() {
+      const modal = document.getElementById("supabaseModal");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    function handleBackdropClick(e) {
+      if (e.target && e.target.id === "supabaseModal") {
+        closeSupabaseModal();
+      }
+    }
+
+    function saveSupabaseConfig() {
+      const urlInput = document.getElementById("sbUrlInput");
+      const keyInput = document.getElementById("sbKeyInput");
+      const url = (urlInput ? urlInput.value : "").trim().replace(/\/+$/, "");
+      const key = (keyInput ? keyInput.value : "").trim();
+
+      if (!url || !url.startsWith("https://")) {
+        showModalAlert("Project URL は https:// から始まる正しいURLを入力してください。", false);
+        return;
+      }
+      if (!key) {
+        showModalAlert("Publishable key または anon key を入力してください。", false);
+        return;
+      }
+
+      try {
+        localStorage.setItem(STORAGE_URL_KEY, url);
+        localStorage.setItem(STORAGE_KEY_KEY, key);
+      } catch (e) {
+        showModalAlert("ブラウザの保存領域にアクセスできませんでした。シークレットモードや保存制限を確認してください。", false);
+        return;
+      }
+
+      sbClient = null;
+      updateStatusBadge();
+      showModalAlert("接続設定を保存しました。ログインに進んでください。", true);
+      setTimeout(() => {
+        closeSupabaseModal();
+      }, 600);
+    }
+
+    function ensureSupabaseLibrary() {
+      if (window.supabase && typeof window.supabase.createClient === "function") {
+        return Promise.resolve(window.supabase);
+      }
+      if (supabaseScriptLoading) {
+        return supabaseScriptLoading;
+      }
+      supabaseScriptLoading = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+        script.async = true;
+        script.onload = () => {
+          if (window.supabase && typeof window.supabase.createClient === "function") {
+            resolve(window.supabase);
+          } else {
+            reject(new Error("Supabaseライブラリの初期化に失敗しました。"));
+          }
+        };
+        script.onerror = () => {
+          supabaseScriptLoading = null;
+          reject(new Error("Supabaseライブラリの読み込みに失敗しました。通信環境を確認してください。"));
+        };
+        document.head.appendChild(script);
+      });
+      return supabaseScriptLoading;
+    }
+
+    async function getSupabaseClient() {
+      const { url, key } = getSavedConfig();
+      if (!url || !key) {
+        throw new Error("先に右下の「Supabase設定」から Project URL と Key を保存してください。");
+      }
+      const sbLib = await ensureSupabaseLibrary();
+      if (!sbClient) {
+        sbClient = sbLib.createClient(url, key);
+      }
+      return sbClient;
+    }
+
+    function enterAppView(user) {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      const infoEl = document.getElementById("userInfoText");
+      if (infoEl && user) {
+        infoEl.textContent = "ログイン中：" + (user.email || user.id);
+      }
+    }
+
+    function enterLoginView() {
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    async function performLogin() {
+      showLoginAlert("");
+      const email = (document.getElementById("loginEmail").value || "").trim();
+      const password = document.getElementById("loginPassword").value || "";
+      const btn = document.getElementById("loginBtn");
+
+      if (!email || !password) {
+        showLoginAlert("メールアドレスとパスワードを入力してください。");
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) {
+          showLoginAlert("ログインエラー：" + error.message);
+          return;
+        }
+        enterAppView(data.user);
+      } catch (err) {
+        showLoginAlert(err && err.message ? err.message : "ログイン処理中にエラーが発生しました。");
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function handleLoginSubmit(e) {
+      if (e) e.preventDefault();
+      performLogin();
+      return false;
+    }
+
+    function handleLoginClick(e) {
+      if (e) e.preventDefault();
+      performLogin();
+    }
+
+    async function handleLogout() {
+      try {
+        if (sbClient) {
+          await sbClient.auth.signOut();
+        }
+      } catch (e) {}
+      enterLoginView();
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      updateStatusBadge();
+      const { url, key } = getSavedConfig();
+      if (url && key) {
+        try {
+          const client = await getSupabaseClient();
+          const { data } = await client.auth.getSession();
+          if (data && data.session && data.session.user) {
+            enterAppView(data.session.user);
+          }
+        } catch (e) {
+          // 自動セッション復元失敗時はログイン画面のまま待機
+        }
+      }
+    });
+  </script>
 </body>
 </html>
