@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>ダイヤ内装 業務管理</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #0f766e;
+      --primary-light: #ccfbf1;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --ok: #16a34a;
+      --radius: 12px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.4;
+      overflow-x: hidden;
+      padding-bottom: calc(68px + var(--safe-bottom));
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* Header */
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .brand { font-weight: 800; font-size: 15px; color: var(--primary); white-space: nowrap; }
+    .role-badge {
+      font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px;
+      background: #e2e8f0; color: #334155; white-space: nowrap;
+    }
+    .role-badge.admin { background: #fef3c7; color: #92400e; }
+    .role-badge.manager { background: #dbeafe; color: #1e40af; }
+    .role-badge.staff { background: #dcfce7; color: #166534; }
+    .topbar-actions { display: flex; align-items: center; gap: 6px; }
+    .icon-btn {
+      border: 1px solid var(--border); background: #fff; border-radius: 8px;
+      padding: 6px 9px; font-size: 12px; font-weight: 600;
+    }
+    .icon-btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Month Nav */
+    .subbar {
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .month-nav { display: flex; align-items: center; gap: 6px; }
+    .month-title { font-weight: 700; font-size: 16px; min-width: 108px; text-align: center; }
+
+    /* Views */
+    .view { display: none; padding: 10px; max-width: 960px; margin: 0 auto; }
+    .view.active { display: block; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px; box-shadow: var(--shadow); margin-bottom: 10px;
+    }
+
+    /* Calendar Grid */
+    .cal-weekdays {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      text-align: center; font-size: 11px; font-weight: 700; color: var(--muted);
+      padding-bottom: 4px;
+    }
+    .cal-weekdays .sun { color: #ef4444; }
+    .cal-weekdays .sat { color: #3b82f6; }
+    .cal-grid {
+      display: grid; grid-template-columns: repeat(7, 1fr);
+      border-top: 1px solid var(--border); border-left: 1px solid var(--border);
+      background: #fff; border-radius: 8px; overflow: hidden;
+    }
+    .cal-cell {
+      min-height: 76px; border-right: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 2px; display: flex; flex-direction: column; gap: 2px; position: relative;
+      background: #fff;
+    }
+    .cal-cell.other-month { background: #f8fafc; opacity: 0.55; }
+    .cal-cell.today { background: #f0fdfa; }
+    .cal-date {
+      font-size: 11px; font-weight: 700; padding: 1px 4px; border-radius: 6px;
+      display: inline-block; width: fit-content;
+    }
+    .cal-cell.today .cal-date { background: var(--primary); color: #fff; }
+    .cal-bar {
+      font-size: 10px; font-weight: 600; color: #fff; padding: 2px 4px;
+      border-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      line-height: 1.2; cursor: pointer;
+    }
+    .cal-bar.type-site { background: #0f766e; }
+    .cal-bar.type-rework { background: #d97706; }
+    .cal-bar.type-other { background: #64748b; }
+    .cal-bar.cont-mid { border-radius: 0; margin-left: -3px; margin-right: -3px; }
+    .cal-bar.cont-start { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -3px; }
+    .cal-bar.cont-end { border-top-left-radius: 0; border-bottom-left-radius: 0; margin-left: -3px; }
+    .dot-row { display: flex; flex-wrap: wrap; gap: 2px; margin-top: auto; padding-top: 2px; }
+    .m-dot {
+      width: 15px; height: 15px; border-radius: 999px; color: #fff;
+      font-size: 9px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    }
+
+    /* Filter Chips */
+    .chip-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+    .chip-row::-webkit-scrollbar { display: none; }
+    .chip {
+      border: 1px solid var(--border); background: #fff; border-radius: 999px;
+      padding: 5px 10px; font-size: 12px; font-weight: 600; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .chip.active { background: var(--text); color: #fff; border-color: var(--text); }
+    .chip:disabled { opacity: 0.45; cursor: not-allowed; }
+    .color-swatch { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    /* Banwari (1 month list) */
+    .banwari-day {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 8px; overflow: hidden;
+    }
+    .banwari-head {
+      background: #f8fafc; padding: 6px 10px; font-size: 12px; font-weight: 700;
+      border-bottom: 1px solid var(--border); display: flex; justify-content: space-between;
+    }
+    .banwari-head.sun { color: #dc2626; }
+    .banwari-head.sat { color: #2563eb; }
+    .banwari-sch { padding: 8px 10px; border-bottom: 1px dashed var(--border); }
+    .banwari-sch:last-child { border-bottom: none; }
+    .banwari-title { font-size: 13px; font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; gap: 6px; }
+    .dropzone {
+      min-height: 36px; border: 1.5px dashed #cbd5e1; border-radius: 8px;
+      padding: 5px; display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+      background: #fcfdff; transition: background 0.15s, border-color 0.15s;
+    }
+    .dropzone.drag-over { background: var(--primary-light); border-color: var(--primary); }
+    .assign-chip {
+      color: #fff; font-size: 12px; font-weight: 700; padding: 4px 8px;
+      border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;
+      user-select: none;
+    }
+    .palette-bar {
+      position: sticky; top: 53px; z-index: 30;
+      background: rgba(255,255,255,0.96); backdrop-filter: blur(6px);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px; margin-bottom: 10px; box-shadow: var(--shadow);
+    }
+    .palette-member {
+      color: #fff; font-size: 12px; font-weight: 700; padding: 5px 10px;
+      border-radius: 999px; white-space: nowrap; touch-action: none; user-select: none;
+    }
+
+    /* Accounting 4-status */
+    .status-pill {
+      font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .st-unbilled { background: #fee2e2; color: #991b1b; }
+    .st-negotiating { background: #fef3c7; color: #92400e; }
+    .st-billed { background: #dbeafe; color: #1e40af; }
+    .st-paid { background: #dcfce7; color: #166534; }
+    .acc-item {
+      background: #fff; border: 1px solid var(--border); border-radius: 10px;
+      padding: 10px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 6px;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 45;
+      background: var(--surface); border-top: 1px solid var(--border);
+      display: flex; padding: 6px 4px calc(6px + var(--safe-bottom));
+    }
+    .nav-btn {
+      flex: 1; border: none; background: transparent;
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 10px; font-weight: 700; color: var(--muted); padding: 4px 0;
+    }
+    .nav-btn .ico { font-size: 18px; line-height: 1; }
+    .nav-btn.active { color: var(--primary); }
+    .nav-btn.hidden { display: none; }
+
+    /* Modal & Forms */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      z-index: 80; display: none; align-items: flex-end; justify-content: center;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: #fff; width: 100%; max-width: 560px; max-height: 90vh;
+      border-radius: 16px 16px 0 0; overflow-y: auto; padding: 16px;
+      animation: slideUp 0.18s ease-out;
+    }
+    @keyframes slideUp { from { transform: translateY(30px); opacity: 0.6; } to { transform: translateY(0); opacity: 1; } }
+    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    .modal-title { font-weight: 800; font-size: 16px; }
+    .field { margin-bottom: 10px; }
+    .field label { display: block; font-size: 12px; font-weight: 700; margin-bottom: 4px; color: #334155; }
+    .field input, .field select, .field textarea {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 8px;
+      padding: 9px 10px; font-size: 14px; background: #fff;
+    }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn {
+      border: 1px solid var(--border); background: #fff; border-radius: 8px;
+      padding: 10px 14px; font-size: 13px; font-weight: 700;
+    }
+    .btn.primary { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .btn.danger { background: var(--danger); color: #fff; border-color: var(--danger); }
+    .btn.full { width: 100%; }
+    .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+
+    /* Auth Gate */
+    #auth-gate {
+      position: fixed; inset: 0; z-index: 100; background: var(--bg);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    #auth-gate.hidden { display: none; }
+    .auth-card {
+      width: 100%; max-width: 400px; background: #fff; border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.08);
+    }
+    .muted { color: var(--muted); font-size: 12px; }
+    .toast {
+      position: fixed; left: 50%; transform: translateX(-50%);
+      bottom: calc(78px + var(--safe-bottom)); z-index: 120;
+      background: #0f172a; color: #fff; font-size: 12px; font-weight: 700;
+      padding: 8px 14px; border-radius: 999px; display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+<!-- Auth Gate -->
+<div id="auth-gate">
+  <div class="auth-card">
+    <div style="font-size:20px; font-weight:800; color:var(--primary); margin-bottom:4px;">ダイヤ内装 業務管理</div>
+    <div class="muted" style="margin-bottom:14px;">Supabaseクラウド同期・ログイン</div>
+
+    <div id="auth-status-msg" style="font-size:12px; margin-bottom:10px; color:var(--danger); display:none;"></div>
+
+    <div class="field">
+      <label>メールアドレス</label>
+      <input type="email" id="login-email" placeholder="example@gmail.com" autocomplete="email" />
+    </div>
+    <div class="field">
+      <label>パスワード</label>
+      <input type="password" id="login-password" placeholder="パスワード" autocomplete="current-password" />
+    </div>
+    <button class="btn primary full" id="btn-login">ログイン</button>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;" />
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span class="muted">初回のみ接続先を設定</span>
+      <button class="icon-btn" id="btn-open-cfg-from-auth">Supabase設定</button>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="topbar">
+  <div class="topbar-left">
+    <span class="brand">ダイヤ内装</span>
+    <span id="role-badge" class="role-badge staff">読込中</span>
+  </div>
+  <div class="topbar-actions">
+    <button class="icon-btn" id="btn-import" title="取込">取込</button>
+    <button class="icon-btn primary" id="btn-add-schedule">＋予定</button>
+    <button class="icon-btn" id="btn-settings">設定</button>
+  </div>
+</header>
+
+<!-- Month Navigation -->
+<div class="subbar">
+  <div class="month-nav">
+    <button class="icon-btn" id="btn-prev-month">◀</button>
+    <div class="month-title" id="month-label">2026年12月</div>
+    <button class="icon-btn" id="btn-next-month">▶</button>
+  </div>
+  <button class="icon-btn" id="btn-today">今月</button>
+</div>
+
+<!-- View 1: Calendar -->
+<section id="view-calendar" class="view active">
+  <div class="chip-row" id="cal-member-filter"></div>
+  <div class="cal-weekdays">
+    <div class="sun">日</div><div>月</div><div>火</div><div>水</div><div>木</div><div>金</div><div class="sat">土</div>
+  </div>
+  <div class="cal-grid" id="cal-grid"></div>
+</section>
+
+<!-- View 2: Banwari (1 Month) -->
+<section id="view-banwari" class="view">
+  <div class="palette-bar" id="banwari-palette-wrap">
+    <div class="muted" style="margin-bottom:4px;">メンバーを現場枠へドラッグ（枠タップ削除 / 長押し人工変更）</div>
+    <div class="chip-row" id="banwari-palette"></div>
+  </div>
+  <div id="banwari-list"></div>
+</section>
+
+<!-- View 3: Accounting (4 status, no money) -->
+<section id="view-accounting" class="view">
+  <div class="chip-row" id="acc-filter">
+    <button class="chip active" data-st="all">すべて</button>
+    <button class="chip" data-st="unbilled">未請求</button>
+    <button class="chip" data-st="negotiating">確認中</button>
+    <button class="chip" data-st="billed">請求済</button>
+    <button class="chip" data-st="paid">入金済</button>
+  </div>
+  <div id="acc-list"></div>
+</section>
+
+<!-- View 4: Members -->
+<section id="view-members" class="view">
+  <div class="card">
+    <div style="font-weight:800; font-size:14px; margin-bottom:8px;">メンバー追加（班・色管理）</div>
+    <div class="row2">
+      <div class="field"><label>名前</label><input id="mem-name" placeholder="例: 大谷" /></div>
+      <div class="field"><label>班（チーム）</label><input id="mem-team" placeholder="例: A班" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>表示色</label><input id="mem-color" type="color" value="#0f766e" style="height:38px; padding:2px;" /></div>
+      <div class="field"><label>権限（参考）</label>
+        <select id="mem-role">
+          <option value="staff">現場スタッフ</option>
+          <option value="manager">現場管理</option>
+          <option value="admin">管理者</option>
+        </select>
+      </div>
+    </div>
+    <button class="btn primary full" id="btn-add-member">メンバーを追加</button>
+  </div>
+  <div id="member-list"></div>
+</section>
+
+<!-- Bottom Nav -->
+<nav class="bottom-nav">
+  <button class="nav-btn active" data-view="calendar"><span class="ico">📅</span><span>カレンダー</span></button>
+  <button class="nav-btn" data-view="banwari"><span class="ico">👷</span><span>番割</span></button>
+  <button class="nav-btn" data-view="accounting" id="nav-accounting"><span class="ico">📋</span><span>経理</span></button>
+  <button class="nav-btn" data-view="members" id="nav-members"><span class="ico">👥</span><span>メンバー</span></button>
+</nav>
+
+<!-- Schedule Modal -->
+<div class="modal-backdrop" id="modal-schedule">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title" id="sch-modal-title">予定を追加</div>
+      <button class="icon-btn" data-close="modal-schedule">✕</button>
+    </div>
+    <input type="hidden" id="sch-id" />
+    <div class="field">
+      <label>タイトル（推奨：現場名（元請け名）床面〇〇㎡ 施工略称）</label>
+      <input id="sch-title" placeholder="例: 西葛西マンション（ボルテックス）床面60㎡ クロス" />
+    </div>
+    <div class="row2">
+      <div class="field"><label>開始日</label><input type="date" id="sch-start" /></div>
+      <div class="field"><label>終了日</label><input type="date" id="sch-end" /></div>
+    </div>
+    <div class="row2">
+      <div class="field"><label>種別</label>
+        <select id="sch-type">
+          <option value="site">現場</option>
+          <option value="rework">手直し</option>
+          <option value="other">その他</option>
+        </select>
+      </div>
+      <div class="field"><label>糊使用量(kg)</label><input id="sch-paste" placeholder="例: 18" /></div>
+    </div>
+    <div class="field"><label>メモ</label><textarea id="sch-memo" rows="3" placeholder="鍵番号・注意事項など"></textarea></div>
+    <div class="btn-row">
+      <button class="btn danger" id="btn-del-sch" style="display:none;">削除</button>
+      <button class="btn primary" style="flex:1;" id="btn-save-sch">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import Modal -->
+<div class="modal-backdrop" id="modal-import">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">予定テキスト一括取込</div>
+      <button class="icon-btn" data-close="modal-import">✕</button>
+    </div>
+    <div class="muted" style="margin-bottom:8px;">
+      1行1件で貼り付けてください。<br/>
+      形式：<code>2026-12-10,2026-12-12,現場名（元請け）床面50㎡ クロス</code>
+    </div>
+    <div class="field">
+      <textarea id="import-text" rows="5" placeholder="2026-12-10,2026-12-12,VOLT神田（ボルテックス）床面60㎡ CF・クロス&#10;2026-12-15,2026-12-15,板橋区弥生町（セイワ）床面20㎡ クロス"></textarea>
+    </div>
+    <button class="btn" id="btn-parse-import">プレビュー解析</button>
+    <div id="import-preview" style="margin-top:10px;"></div>
+    <button class="btn primary full" id="btn-apply-import" style="margin-top:10px; display:none;">チェックした予定を反映</button>
+  </div>
+</div>
+
+<!-- Settings / Supabase Modal -->
+<div class="modal-backdrop" id="modal-settings">
+  <div class="modal">
+    <div class="modal-head">
+      <div class="modal-title">設定・Supabase接続</div>
+      <button class="icon-btn" data-close="modal-settings">✕</button>
+    </div>
+    <div class="field">
+      <label>Supabase Project URL</label>
+      <input id="cfg-url" placeholder="https://xxxxx.supabase.co" />
+    </div>
+    <div class="field">
+      <label>Publishable key（anon key）</label>
+      <input id="cfg-key" placeholder="sb_publishable_... または eyJ..." />
+    </div>
+    <button class="btn primary full" id="btn-save-cfg">接続設定を保存</button>
+
+    <hr style="border:none; border-top:1px solid var(--border); margin:14px 0;" />
+    <div style="font-size:13px; font-weight:700; margin-bottom:6px;">アカウント</div>
+    <div id="account-info" class="muted" style="margin-bottom:8px;">未ログイン</div>
+    <div class="btn-row">
+      <button class="btn" style="flex:1;" id="btn-sync-now">最新データを再取得</button>
+      <button class="btn danger" id="btn-logout">ログアウト</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  const LS_CFG = 'daiya_supabase_cfg_v1';
+  let sb = null;
+  let currentUser = null;
+  let currentProfile = null;
+  let currentRole = 'staff'; // admin | manager | staff
+
+  // Anchor date: 2026-12-07
+  let viewYear = 2026;
+  let viewMonth = 11; // 0-indexed (11 = December)
+
+  let schedules = [];
+  let assignments = [];
+  let accounting = []; // { schedule_id, status }
+  let members = [];
+
+  let calFilterMember = 'all';
+  let accFilterStatus = 'all';
+  let activeDragMemberId = null;
+
+  const STATUS_META = {
+    unbilled: { label: '未請求', cls: 'st-unbilled' },
+    negotiating: { label: '確認中', cls: 'st-negotiating' },
+    billed: { label: '請求済', cls: 'st-billed' },
+    paid: { label: '入金済', cls: 'st-paid' }
+  };
+  const STATUS_ORDER = ['unbilled', 'negotiating', 'billed', 'paid'];
+
+  const $ = (id) => document.getElementById(id);
+  const toast = (msg) => {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2200);
+  };
+  const uid = (p) => `${p}_${Date.now()}_${Math.random().toString(36).slice(2,7)}`;
+  const pa
