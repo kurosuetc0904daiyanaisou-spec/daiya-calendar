@@ -644,7 +644,87 @@
       return sbClient;
     }
 
-    async function performLogin() {
-      showAlert("loginAlert", "");
-      const email = (document.getElementById("loginEmail").value || "").trim();
-      const password = document.getElementById("loginP
+    async function saveSchedule() {
+      showAlert("scheduleModalAlert", "");
+      const id = document.getElementById("editScheduleId").value;
+      const work_date = document.getElementById("fWorkDate").value;
+      const site_name = (document.getElementById("fSiteName").value || "").trim();
+
+      if (!work_date || !site_name) {
+        showAlert("scheduleModalAlert", "作業日と現場名は必須です。", false);
+        return;
+      }
+
+      const payload = {
+        work_date,
+        work_type: document.getElementById("fWorkType").value,
+        site_name,
+        client_name: (document.getElementById("fClientName").value || "").trim(),
+        address: (document.getElementById("fAddress").value || "").trim(),
+        worker_name: (document.getElementById("fWorkerName").value || "").trim(),
+        man_days: Number(document.getElementById("fManDays").value || 0),
+        memo: (document.getElementById("fMemo").value || "").trim()
+      };
+
+      const btn = document.getElementById("saveScheduleBtn");
+      btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        if (id) {
+          const { error } = await client.from("schedules").update(payload).eq("id", id);
+          if (error) throw error;
+        } else {
+          if (currentUser && currentUser.id) payload.created_by = currentUser.id;
+          const { error } = await client.from("schedules").insert([payload]);
+          if (error) throw error;
+        }
+        selectedDateStr = work_date;
+        const [y, m] = work_date.split("-");
+        viewYear = Number(y);
+        viewMonth = Number(m) - 1;
+        closeScheduleModal();
+        await loadMonthSchedules();
+      } catch (err) {
+        showAlert("scheduleModalAlert", "保存エラー：" + (err.message || err), false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function deleteSchedule() {
+      const id = document.getElementById("editScheduleId").value;
+      if (!id) return;
+      if (!confirm("この現場を削除しますか？")) return;
+
+      const btn = document.getElementById("deleteScheduleBtn");
+      btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        const { error } = await client.from("schedules").delete().eq("id", id);
+        if (error) throw error;
+        closeScheduleModal();
+        await loadMonthSchedules();
+      } catch (err) {
+        showAlert("scheduleModalAlert", "削除エラー：" + (err.message || err), false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", async () => {
+      updateStatusBadge();
+      const { url, key } = getSavedConfig();
+      if (url && key) {
+        try {
+          const client = await getSupabaseClient();
+          const { data } = await client.auth.getSession();
+          if (data && data.session && data.session.user) {
+            currentUser = data.session.user;
+            enterAppView();
+          }
+        } catch (e) {}
+      }
+    });
+  </script>
+</body>
+</html>
