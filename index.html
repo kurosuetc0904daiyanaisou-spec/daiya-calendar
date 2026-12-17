@@ -644,6 +644,239 @@
       return sbClient;
     }
 
+        async function performLogin() {
+      showAlert("loginAlert", "");
+      const emailEl = document.getElementById("loginEmail");
+      const passEl = document.getElementById("loginPassword");
+      const email = (emailEl ? emailEl.value : "").trim();
+      const password = passEl ? passEl.value : "";
+      const btn = document.getElementById("loginBtn");
+
+      if (!email || !password) {
+        showAlert("loginAlert", "メールアドレスとパスワードの両方を入力してください。", false);
+        return;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const client = await getSupabaseClient();
+        const { data, error } = await client.auth.signInWithPassword({ email, password });
+        if (error) {
+          showAlert("loginAlert", "ログインエラー：" + error.message, false);
+          return;
+        }
+        currentUser = data.user;
+        await enterAppView();
+      } catch (err) {
+        showAlert("loginAlert", (err && err.message) ? err.message : "ログイン中にエラーが発生しました。", false);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function handleLoginSubmit(e) {
+      if (e) e.preventDefault();
+      performLogin();
+      return false;
+    }
+    function handleLoginClick(e) {
+      if (e) e.preventDefault();
+      performLogin();
+    }
+
+    async function handleLogout() {
+      try {
+        if (sbClient) await sbClient.auth.signOut();
+      } catch (e) {}
+      currentUser = null;
+      document.getElementById("appView").classList.add("hidden");
+      document.getElementById("loginView").classList.remove("hidden");
+    }
+
+    async function enterAppView() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("appView").classList.remove("hidden");
+      await loadMonthSchedules();
+    }
+
+    function changeMonth(delta) {
+      viewMonth += delta;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      loadMonthSchedules();
+    }
+
+    function goToday() {
+      const t = new Date();
+      viewYear = t.getFullYear();
+      viewMonth = t.getMonth();
+      selectedDateStr = formatDate(t);
+      loadMonthSchedules();
+    }
+
+    async function loadMonthSchedules() {
+      document.getElementById("calMonthLabel").textContent = `${viewYear}年${viewMonth + 1}月`;
+      const badge = document.getElementById("syncBadge");
+      badge.textContent = "同期中...";
+      showAlert("appAlert", "");
+
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const lastDay = new Date(viewYear, viewMonth + 1, 0);
+      const startStr = formatDate(new Date(viewYear, viewMonth, 1 - firstDay.getDay()));
+      const endStr = formatDate(new Date(viewYear, viewMonth + 1, 6 - lastDay.getDay()));
+
+      try {
+        const client = await getSupabaseClient();
+        const { data, error } = await client
+          .from("schedules")
+          .select("*")
+          .gte("work_date", startStr)
+          .lte("work_date", endStr)
+          .order("work_date", { ascending: true })
+          .order("created_at", { ascending: true });
+
+        if (error) throw error;
+        monthSchedules = data || [];
+        badge.textContent = "同期済み";
+      } catch (err) {
+        badge.textContent = "エラー";
+        showAlert("appAlert", "データ取得エラー：" + (err.message || err), false);
+        monthSchedules = [];
+      }
+      renderCalendar();
+      renderDayList();
+    }
+
+    function renderCalendar() {
+      const grid = document.getElementById("calGrid");
+      grid.innerHTML = "";
+      const todayStr = formatDate(new Date());
+      const firstDay = new Date(viewYear, viewMonth, 1);
+      const startDate = new Date(viewYear, viewMonth, 1 - firstDay.getDay());
+
+      for (let i = 0; i < 42; i++) {
+        const d = new Date(startDate);
+        d.setDate(startDate.getDate() + i);
+        const dateStr = formatDate(d);
+        const isCurrentMonth = d.getMonth() === viewMonth;
+        const dow = d.getDay();
+
+        const cell = document.createElement("div");
+        cell.className = "cal-cell";
+        if (!isCurrentMonth) cell.classList.add("other-month");
+        if (dateStr === todayStr) cell.classList.add("today");
+        if (dateStr === selectedDateStr) cell.classList.add("selected");
+        cell.onclick = () => {
+          selectedDateStr = dateStr;
+          renderCalendar();
+          renderDayList();
+        };
+
+        const num = document.createElement("div");
+        num.className = "cal-day-num" + (dow === 0 ? " sun" : dow === 6 ? " sat" : "");
+        num.textContent = d.getDate();
+        cell.appendChild(num);
+
+        const dayItems = monthSchedules.filter(item => item.work_date === dateStr);
+        dayItems.slice(0, 2).forEach(item => {
+          const chip = document.createElement("div");
+          chip.className = "cal-chip";
+          chip.textContent = item.site_name;
+          cell.appendChild(chip);
+        });
+        if (dayItems.length > 2) {
+          const more = document.createElement("div");
+          more.className = "cal-more";
+          more.textContent = `+他${dayItems.length - 2}件`;
+          cell.appendChild(more);
+        }
+        grid.appendChild(cell);
+      }
+    }
+
+    function renderDayList() {
+      const [y, m, d] = selectedDateStr.split("-");
+      document.getElementById("selectedDateLabel").textContent = `${Number(m)}月${Number(d)}日の番割`;
+      const container = document.getElementById("dayJobList");
+      container.innerHTML = "";
+
+      const items = monthSchedules.filter(item => item.work_date === selectedDateStr);
+      if (items.length === 0) {
+        container.innerHTML = '<div class="empty-box">この日の現場はまだ登録されていません。<br>右上の「＋ この日に追加」から登録できます。</div>';
+        return;
+      }
+
+      items.forEach(item => {
+        const card = document.createElement("div");
+        card.className = "job-card";
+        card.onclick = () => openScheduleModal(item);
+
+        const top = document.createElement("div");
+        top.className = "job-card-top";
+        const site = document.createElement("div");
+        site.className = "job-site";
+        site.textContent = item.site_name;
+        const tag = document.createElement("span");
+        tag.className = "job-tag";
+        tag.textContent = item.work_type || "クロス";
+        top.appendChild(site);
+        top.appendChild(tag);
+
+        const meta = document.createElement("div");
+        meta.className = "job-meta";
+        const parts = [];
+        if (item.client_name) parts.push(`元請: ${item.client_name}`);
+        if (item.worker_name) parts.push(`担当: ${item.worker_name}`);
+        if (item.man_days !== null && item.man_days !== undefined) parts.push(`${item.man_days}人工`);
+        if (item.address) parts.push(`場所: ${item.address}`);
+        meta.textContent = parts.join(" / ") || "詳細未入力";
+
+        card.appendChild(top);
+        card.appendChild(meta);
+        if (item.memo) {
+          const memo = document.createElement("div");
+          memo.style.cssText = "font-size:12px; color:#64748b; margin-top:4px;";
+          memo.textContent = item.memo;
+          card.appendChild(memo);
+        }
+        container.appendChild(card);
+      });
+    }
+
+    function openScheduleModal(item) {
+      showAlert("scheduleModalAlert", "");
+      const delBtn = document.getElementById("deleteScheduleBtn");
+      if (item) {
+        document.getElementById("scheduleModalTitle").textContent = "現場・番割を編集";
+        document.getElementById("editScheduleId").value = item.id;
+        document.getElementById("fWorkDate").value = item.work_date || selectedDateStr;
+        document.getElementById("fWorkType").value = item.work_type || "クロス";
+        document.getElementById("fSiteName").value = item.site_name || "";
+        document.getElementById("fClientName").value = item.client_name || "";
+        document.getElementById("fAddress").value = item.address || "";
+        document.getElementById("fWorkerName").value = item.worker_name || "";
+        document.getElementById("fManDays").value = item.man_days ?? 1;
+        document.getElementById("fMemo").value = item.memo || "";
+        delBtn.classList.remove("hidden");
+      } else {
+        document.getElementById("scheduleModalTitle").textContent = "現場・番割を登録";
+        document.getElementById("editScheduleId").value = "";
+        document.getElementById("fWorkDate").value = selectedDateStr;
+        document.getElementById("fWorkType").value = "クロス";
+        document.getElementById("fSiteName").value = "";
+        document.getElementById("fClientName").value = "";
+        document.getElementById("fAddress").value = "";
+        document.getElementById("fWorkerName").value = "";
+        document.getElementById("fManDays").value = "1";
+        document.getElementById("fMemo").value = "";
+        delBtn.classList.add("hidden");
+      }
+      document.getElementById("scheduleModal").classList.remove("hidden");
+    }
+
+    function closeScheduleModal() {
+      document.getElementById("scheduleModal").classList.add("hidden");
+    }
+
     async function saveSchedule() {
       showAlert("scheduleModalAlert", "");
       const id = document.getElementById("editScheduleId").value;
@@ -720,7 +953,7 @@
           const { data } = await client.auth.getSession();
           if (data && data.session && data.session.user) {
             currentUser = data.session.user;
-            enterAppView();
+            await enterAppView();
           }
         } catch (e) {}
       }
