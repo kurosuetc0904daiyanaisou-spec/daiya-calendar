@@ -11,6 +11,7 @@
       --card: #ffffff;
       --primary: #0f766e;
       --primary-hover: #115e59;
+      --primary-light: #ccfbf1;
       --text: #0f172a;
       --muted: #64748b;
       --border: #cbd5e1;
@@ -19,6 +20,8 @@
       --danger-border: #fecaca;
       --ok-bg: #f0fdf4;
       --ok-text: #15803d;
+      --sun: #dc2626;
+      --sat: #2563eb;
     }
     * { box-sizing: border-box; }
     body {
@@ -26,7 +29,7 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans JP", sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.45;
     }
     .hidden { display: none !important; }
 
@@ -47,45 +50,44 @@
       box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
       border: 1px solid #e2e8f0;
     }
-    .login-title {
-      margin: 0 0 4px;
-      font-size: 22px;
-      font-weight: 700;
-      color: var(--text);
-    }
-    .login-sub {
-      margin: 0 0 20px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-    .field { margin-bottom: 14px; }
+    .login-title { margin: 0 0 4px; font-size: 22px; font-weight: 700; }
+    .login-sub { margin: 0 0 20px; font-size: 13px; color: var(--muted); }
+    .field { margin-bottom: 12px; }
     .field label {
       display: block;
       font-size: 13px;
       font-weight: 600;
-      margin-bottom: 6px;
+      margin-bottom: 5px;
       color: #334155;
     }
-    .field input {
+    .field input, .field select, .field textarea {
       width: 100%;
-      padding: 12px 14px;
+      padding: 10px 12px;
       font-size: 16px;
       border: 1px solid var(--border);
       border-radius: 10px;
       background: #fff;
       color: var(--text);
+      font-family: inherit;
     }
-    .field input:focus {
+    .field textarea { min-height: 68px; resize: vertical; }
+    .field input:focus, .field select:focus, .field textarea:focus {
       outline: 2px solid rgba(15, 118, 110, 0.25);
       border-color: var(--primary);
     }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
     .btn {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 12px 16px;
-      font-size: 15px;
+      padding: 10px 14px;
+      font-size: 14px;
       font-weight: 600;
       border-radius: 10px;
       border: 1px solid transparent;
@@ -94,20 +96,23 @@
       transition: background 0.15s ease, opacity 0.15s ease;
     }
     .btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-primary {
-      width: 100%;
-      background: var(--primary);
-      color: #fff;
-    }
+    .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
     .btn-secondary {
       background: #f1f5f9;
       color: #1e293b;
       border-color: #cbd5e1;
-      padding: 9px 14px;
       font-size: 13px;
+      padding: 8px 12px;
     }
-    .btn-secondary:hover:not(:disabled) { background: #e2e8f0; }
+    .btn-danger {
+      background: var(--danger-bg);
+      color: var(--danger-text);
+      border-color: var(--danger-border);
+      font-size: 13px;
+      padding: 8px 12px;
+    }
+    .btn-full { width: 100%; padding: 12px 16px; font-size: 15px; }
 
     .login-footer {
       margin-top: 16px;
@@ -116,27 +121,200 @@
       justify-content: space-between;
       gap: 10px;
     }
-    .status-note {
-      font-size: 12px;
-      color: var(--muted);
-    }
+    .status-note { font-size: 12px; color: var(--muted); }
     .alert {
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       padding: 10px 12px;
       border-radius: 10px;
       font-size: 13px;
       border: 1px solid transparent;
       word-break: break-word;
     }
-    .alert-error {
-      background: var(--danger-bg);
-      color: var(--danger-text);
-      border-color: var(--danger-border);
+    .alert-error { background: var(--danger-bg); color: var(--danger-text); border-color: var(--danger-border); }
+    .alert-ok { background: var(--ok-bg); color: var(--ok-text); border-color: #bbf7d0; }
+
+    /* アプリヘッダー */
+    .app-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: var(--primary);
+      color: #fff;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
     }
-    .alert-ok {
-      background: var(--ok-bg);
-      color: var(--ok-text);
-      border-color: #bbf7d0;
+    .app-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .badge {
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .header-actions { display: flex; gap: 6px; }
+    .header-actions .btn-secondary {
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      border-color: rgba(255, 255, 255, 0.3);
+      font-size: 12px;
+      padding: 6px 10px;
+    }
+
+    /* メインレイアウト */
+    .app-main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 10px 80px;
+    }
+    .panel {
+      background: #fff;
+      border-radius: 14px;
+      padding: 14px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 12px;
+    }
+
+    /* カレンダーヘッダー */
+    .cal-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .cal-month-nav {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .cal-month-label {
+      font-size: 18px;
+      font-weight: 700;
+      min-width: 110px;
+      text-align: center;
+    }
+
+    /* カレンダーグリッド */
+    .cal-weekdays {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      padding-bottom: 6px;
+    }
+    .cal-weekdays .sun { color: var(--sun); }
+    .cal-weekdays .sat { color: var(--sat); }
+
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 3px;
+    }
+    .cal-cell {
+      min-height: 68px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 4px 3px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      overflow: hidden;
+    }
+    .cal-cell.other-month { opacity: 0.4; background: #f1f5f9; }
+    .cal-cell.today { border: 2px solid var(--primary); background: #f0fdfa; }
+    .cal-cell.selected { background: var(--primary-light); border-color: var(--primary); }
+    .cal-day-num {
+      font-size: 11px;
+      font-weight: 700;
+      text-align: right;
+      padding-right: 2px;
+    }
+    .cal-day-num.sun { color: var(--sun); }
+    .cal-day-num.sat { color: var(--sat); }
+    .cal-chip {
+      font-size: 10px;
+      background: var(--primary);
+      color: #fff;
+      padding: 1px 4px;
+      border-radius: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      line-height: 1.3;
+    }
+    .cal-more {
+      font-size: 10px;
+      color: var(--primary);
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* 選択日の番割リスト */
+    .day-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .day-title { font-size: 16px; font-weight: 700; margin: 0; }
+    .job-card {
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid var(--primary);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      background: #fff;
+      cursor: pointer;
+    }
+    .job-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .job-site { font-weight: 700; font-size: 15px; }
+    .job-tag {
+      font-size: 11px;
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .job-meta {
+      font-size: 12px;
+      color: #475569;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .empty-box {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      padding: 18px 10px;
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1px dashed #cbd5e1;
     }
 
     /* モーダル */
@@ -147,80 +325,33 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
+      padding: 14px;
       z-index: 9999;
     }
     .modal-card {
       width: 100%;
-      max-width: 460px;
+      max-width: 480px;
       background: #fff;
       border-radius: 16px;
-      padding: 22px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
-      max-height: 90dvh;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.25);
+      max-height: 92dvh;
       overflow-y: auto;
     }
     .modal-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
-    .modal-title {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
-    }
+    .modal-title { margin: 0; font-size: 17px; font-weight: 700; }
     .modal-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       justify-content: flex-end;
-      margin-top: 16px;
-    }
-
-    /* アプリ画面 */
-    .app-header {
-      background: var(--primary);
-      color: #fff;
-      padding: 14px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      margin-top: 14px;
       flex-wrap: wrap;
     }
-    .app-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 700;
-      font-size: 17px;
-    }
-    .badge {
-      background: rgba(255, 255, 255, 0.2);
-      color: #fff;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-    .app-main {
-      max-width: 960px;
-      margin: 0 auto;
-      padding: 20px 16px 48px;
-    }
-    .panel {
-      background: #fff;
-      border-radius: 14px;
-      padding: 18px;
-      border: 1px solid #e2e8f0;
-      margin-bottom: 16px;
-    }
-    .panel h2 {
-      margin: 0 0 8px;
-      font-size: 16px;
-    }
-    .muted { color: var(--muted); font-size: 13px; }
   </style>
 </head>
 <body class="notranslate">
@@ -242,30 +373,148 @@
           <label for="loginPassword">パスワード</label>
           <input id="loginPassword" type="password" autocomplete="current-password" placeholder="パスワードを入力" required />
         </div>
-        <button id="loginBtn" type="submit" class="btn btn-primary" onclick="handleLoginClick(event);">
+        <button id="loginBtn" type="submit" class="btn btn-primary btn-full" onclick="handleLoginClick(event);">
           ログイン
         </button>
       </form>
 
       <div class="login-footer">
         <span id="connStatusText" class="status-note">接続先を確認中...</span>
-        <button id="openSettingsBtn" type="button" class="btn btn-secondary" onclick="openSupabaseModal();">
+        <button type="button" class="btn btn-secondary" onclick="openSupabaseModal();">
           Supabase設定
         </button>
       </div>
     </div>
   </div>
 
+  <!-- ログイン後メイン画面（案件カレンダー・番割） -->
+  <div id="appView" class="hidden">
+    <header class="app-header">
+      <div class="app-brand">
+        <span>ダイヤ内装 業務管理</span>
+        <span id="syncBadge" class="badge">同期済み</span>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-secondary" onclick="openSupabaseModal();">設定</button>
+        <button type="button" class="btn btn-secondary" onclick="handleLogout();">ログアウト</button>
+      </div>
+    </header>
+
+    <main class="app-main">
+      <div id="appAlert" class="alert alert-error hidden"></div>
+
+      <!-- 月間カレンダー -->
+      <section class="panel">
+        <div class="cal-toolbar">
+          <div class="cal-month-nav">
+            <button type="button" class="btn btn-secondary" onclick="changeMonth(-1);">＜</button>
+            <span id="calMonthLabel" class="cal-month-label">2026年12月</span>
+            <button type="button" class="btn btn-secondary" onclick="changeMonth(1);">＞</button>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn btn-secondary" onclick="goToday();">今日</button>
+            <button type="button" class="btn btn-primary" onclick="openScheduleModal(null);">＋ 現場登録</button>
+          </div>
+        </div>
+
+        <div class="cal-weekdays">
+          <div class="sun">日</div>
+          <div>月</div>
+          <div>火</div>
+          <div>水</div>
+          <div>木</div>
+          <div>金</div>
+          <div class="sat">土</div>
+        </div>
+        <div id="calGrid" class="cal-grid"></div>
+      </section>
+
+      <!-- 選択日の番割一覧 -->
+      <section class="panel">
+        <div class="day-header">
+          <h2 id="selectedDateLabel" class="day-title">本日の番割</h2>
+          <button type="button" class="btn btn-primary" onclick="openScheduleModal(null);">＋ この日に追加</button>
+        </div>
+        <div id="dayJobList"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- 現場登録・編集モーダル -->
+  <div id="scheduleModal" class="modal-backdrop hidden" onclick="if(event.target.id==='scheduleModal') closeScheduleModal();">
+    <div class="modal-card" onclick="event.stopPropagation();">
+      <div class="modal-header">
+        <h2 id="scheduleModalTitle" class="modal-title">現場・番割を登録</h2>
+        <button type="button" class="btn btn-secondary" onclick="closeScheduleModal();">閉じる</button>
+      </div>
+      <div id="scheduleModalAlert" class="alert alert-error hidden"></div>
+
+      <input type="hidden" id="editScheduleId" />
+
+      <div class="row-2">
+        <div class="field">
+          <label for="fWorkDate">作業日 *</label>
+          <input id="fWorkDate" type="date" required />
+        </div>
+        <div class="field">
+          <label for="fWorkType">工種</label>
+          <select id="fWorkType">
+            <option value="クロス">クロス</option>
+            <option value="CF・床">CF・床</option>
+            <option value="巾木">巾木</option>
+            <option value="シート">シート</option>
+            <option value="その他">その他</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fSiteName">現場名 *</label>
+        <input id="fSiteName" type="text" placeholder="例：〇〇マンション 302号室" required />
+      </div>
+
+      <div class="field">
+        <label for="fClientName">元請け</label>
+        <input id="fClientName" type="text" placeholder="例：ボルテックス / セイワ / エイムズ" />
+      </div>
+
+      <div class="field">
+        <label for="fAddress">住所・最寄り駅</label>
+        <input id="fAddress" type="text" placeholder="例：世田谷区〇〇 1-2-3" />
+      </div>
+
+      <div class="row-2">
+        <div class="field">
+          <label for="fWorkerName">担当職人（番割）</label>
+          <input id="fWorkerName" type="text" placeholder="例：大谷・加藤" />
+        </div>
+        <div class="field">
+          <label for="fManDays">人工数</label>
+          <input id="fManDays" type="number" step="0.5" min="0" value="1" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="fMemo">作業メモ・注意事項</label>
+        <textarea id="fMemo" placeholder="例：夜勤、糊多め、柄物リピート確認など"></textarea>
+      </div>
+
+      <div class="modal-actions">
+        <button id="deleteScheduleBtn" type="button" class="btn btn-danger hidden" style="margin-right:auto;" onclick="deleteSchedule();">削除</button>
+        <button type="button" class="btn btn-secondary" onclick="closeScheduleModal();">キャンセル</button>
+        <button id="saveScheduleBtn" type="button" class="btn btn-primary" onclick="saveSchedule();">保存する</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Supabase接続設定モーダル -->
-  <div id="supabaseModal" class="modal-backdrop hidden" onclick="handleBackdropClick(event);">
+  <div id="supabaseModal" class="modal-backdrop hidden" onclick="if(event.target.id==='supabaseModal') closeSupabaseModal();">
     <div class="modal-card" onclick="event.stopPropagation();">
       <div class="modal-header">
         <h2 class="modal-title">Supabase接続設定</h2>
         <button type="button" class="btn btn-secondary" onclick="closeSupabaseModal();">閉じる</button>
       </div>
-
       <div id="modalAlert" class="alert hidden"></div>
-
       <div class="field">
         <label for="sbUrlInput">Project URL</label>
         <input id="sbUrlInput" type="url" placeholder="https://xxxx.supabase.co" />
@@ -274,38 +523,11 @@
         <label for="sbKeyInput">Publishable key / anon key</label>
         <input id="sbKeyInput" type="text" placeholder="eyJ... または sb_publishable_..." />
       </div>
-
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" onclick="closeSupabaseModal();">キャンセル</button>
-        <button type="button" class="btn btn-primary" style="width:auto;" onclick="saveSupabaseConfig();">
-          接続設定を保存
-        </button>
+        <button type="button" class="btn btn-primary" onclick="saveSupabaseConfig();">接続設定を保存</button>
       </div>
     </div>
-  </div>
-
-  <!-- ログイン後メイン画面 -->
-  <div id="appView" class="hidden">
-    <header class="app-header">
-      <div class="app-brand">
-        <span>ダイヤ内装 業務管理</span>
-        <span id="roleBadge" class="badge">接続中</span>
-      </div>
-      <div style="display:flex; gap:8px;">
-        <button type="button" class="btn btn-secondary" onclick="openSupabaseModal();">Supabase設定</button>
-        <button type="button" class="btn btn-secondary" onclick="handleLogout();">ログアウト</button>
-      </div>
-    </header>
-    <main class="app-main">
-      <div class="panel">
-        <h2>ログイン完了</h2>
-        <p id="userInfoText" class="muted" style="margin:0;">ユーザー情報を読み込みました。</p>
-      </div>
-      <div id="appContentPanel" class="panel">
-        <h2>業務管理メニュー</h2>
-        <p class="muted" style="margin:0;">Supabase認証に成功しました。必要に応じてここから各機能へ進めます。</p>
-      </div>
-    </main>
   </div>
 
   <script>
@@ -313,32 +535,41 @@
     const STORAGE_KEY_KEY = "daiya_supabase_key";
     let sbClient = null;
     let supabaseScriptLoading = null;
+    let currentUser = null;
+
+    // カレンダー状態
+    const now = new Date();
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth(); // 0-11
+    let selectedDateStr = formatDate(now);
+    let monthSchedules = [];
+
+    function formatDate(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
 
     function getSavedConfig() {
       try {
-        const url = (localStorage.getItem(STORAGE_URL_KEY) || "").trim();
-        const key = (localStorage.getItem(STORAGE_KEY_KEY) || "").trim();
-        return { url, key };
+        return {
+          url: (localStorage.getItem(STORAGE_URL_KEY) || "").trim(),
+          key: (localStorage.getItem(STORAGE_KEY_KEY) || "").trim()
+        };
       } catch (e) {
         return { url: "", key: "" };
       }
     }
 
-    function showLoginAlert(msg) {
-      const el = document.getElementById("loginAlert");
+    function showAlert(id, msg, isOk) {
+      const el = document.getElementById(id);
       if (!el) return;
       if (!msg) {
         el.textContent = "";
         el.classList.add("hidden");
-      } else {
-        el.textContent = msg;
-        el.classList.remove("hidden");
+        return;
       }
-    }
-
-    function showModalAlert(msg, isOk) {
-      const el = document.getElementById("modalAlert");
-      if (!el) return;
       el.className = "alert " + (isOk ? "alert-ok" : "alert-error");
       el.textContent = msg;
       el.classList.remove("hidden");
@@ -347,185 +578,73 @@
     function updateStatusBadge() {
       const { url, key } = getSavedConfig();
       const statusEl = document.getElementById("connStatusText");
-      if (!statusEl) return;
-      if (url && key) {
-        statusEl.textContent = "接続先：設定済み";
-      } else {
-        statusEl.textContent = "初回のみ接続先を設定";
-      }
+      if (statusEl) statusEl.textContent = (url && key) ? "接続先：設定済み" : "初回のみ接続先を設定";
     }
 
     function openSupabaseModal() {
-      showLoginAlert("");
-      const modal = document.getElementById("supabaseModal");
-      const modalAlert = document.getElementById("modalAlert");
-      if (modalAlert) modalAlert.classList.add("hidden");
-
+      showAlert("modalAlert", "");
       const { url, key } = getSavedConfig();
-      const urlInput = document.getElementById("sbUrlInput");
-      const keyInput = document.getElementById("sbKeyInput");
-      if (urlInput) urlInput.value = url;
-      if (keyInput) keyInput.value = key;
-      if (modal) modal.classList.remove("hidden");
+      document.getElementById("sbUrlInput").value = url;
+      document.getElementById("sbKeyInput").value = key;
+      document.getElementById("supabaseModal").classList.remove("hidden");
     }
 
     function closeSupabaseModal() {
-      const modal = document.getElementById("supabaseModal");
-      if (modal) modal.classList.add("hidden");
-    }
-
-    function handleBackdropClick(e) {
-      if (e.target && e.target.id === "supabaseModal") {
-        closeSupabaseModal();
-      }
+      document.getElementById("supabaseModal").classList.add("hidden");
     }
 
     function saveSupabaseConfig() {
-      const urlInput = document.getElementById("sbUrlInput");
-      const keyInput = document.getElementById("sbKeyInput");
-      const url = (urlInput ? urlInput.value : "").trim().replace(/\/+$/, "");
-      const key = (keyInput ? keyInput.value : "").trim();
-
+      const url = (document.getElementById("sbUrlInput").value || "").trim().replace(/\/+$/, "");
+      const key = (document.getElementById("sbKeyInput").value || "").trim();
       if (!url || !url.startsWith("https://")) {
-        showModalAlert("Project URL は https:// から始まる正しいURLを入力してください。", false);
+        showAlert("modalAlert", "Project URL は https:// から始まる正しいURLを入力してください。", false);
         return;
       }
       if (!key) {
-        showModalAlert("Publishable key または anon key を入力してください。", false);
+        showAlert("modalAlert", "Publishable key または anon key を入力してください。", false);
         return;
       }
-
       try {
         localStorage.setItem(STORAGE_URL_KEY, url);
         localStorage.setItem(STORAGE_KEY_KEY, key);
       } catch (e) {
-        showModalAlert("ブラウザの保存領域にアクセスできませんでした。シークレットモードや保存制限を確認してください。", false);
+        showAlert("modalAlert", "保存できませんでした。ブラウザの保存制限を確認してください。", false);
         return;
       }
-
       sbClient = null;
       updateStatusBadge();
-      showModalAlert("接続設定を保存しました。ログインに進んでください。", true);
-      setTimeout(() => {
-        closeSupabaseModal();
-      }, 600);
+      showAlert("modalAlert", "接続設定を保存しました。", true);
+      setTimeout(() => closeSupabaseModal(), 500);
     }
 
     function ensureSupabaseLibrary() {
       if (window.supabase && typeof window.supabase.createClient === "function") {
         return Promise.resolve(window.supabase);
       }
-      if (supabaseScriptLoading) {
-        return supabaseScriptLoading;
-      }
+      if (supabaseScriptLoading) return supabaseScriptLoading;
       supabaseScriptLoading = new Promise((resolve, reject) => {
-        const script = document.createElement("script");
-        script.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
-        script.async = true;
-        script.onload = () => {
-          if (window.supabase && typeof window.supabase.createClient === "function") {
-            resolve(window.supabase);
-          } else {
-            reject(new Error("Supabaseライブラリの初期化に失敗しました。"));
-          }
-        };
-        script.onerror = () => {
+        const s = document.createElement("script");
+        s.src = "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2";
+        s.async = true;
+        s.onload = () => window.supabase ? resolve(window.supabase) : reject(new Error("Supabase初期化失敗"));
+        s.onerror = () => {
           supabaseScriptLoading = null;
           reject(new Error("Supabaseライブラリの読み込みに失敗しました。通信環境を確認してください。"));
         };
-        document.head.appendChild(script);
+        document.head.appendChild(s);
       });
       return supabaseScriptLoading;
     }
 
     async function getSupabaseClient() {
       const { url, key } = getSavedConfig();
-      if (!url || !key) {
-        throw new Error("先に右下の「Supabase設定」から Project URL と Key を保存してください。");
-      }
+      if (!url || !key) throw new Error("先に「Supabase設定」から Project URL と Key を保存してください。");
       const sbLib = await ensureSupabaseLibrary();
-      if (!sbClient) {
-        sbClient = sbLib.createClient(url, key);
-      }
+      if (!sbClient) sbClient = sbLib.createClient(url, key);
       return sbClient;
     }
 
-    function enterAppView(user) {
-      document.getElementById("loginView").classList.add("hidden");
-      document.getElementById("appView").classList.remove("hidden");
-      const infoEl = document.getElementById("userInfoText");
-      if (infoEl && user) {
-        infoEl.textContent = "ログイン中：" + (user.email || user.id);
-      }
-    }
-
-    function enterLoginView() {
-      document.getElementById("appView").classList.add("hidden");
-      document.getElementById("loginView").classList.remove("hidden");
-    }
-
     async function performLogin() {
-      showLoginAlert("");
+      showAlert("loginAlert", "");
       const email = (document.getElementById("loginEmail").value || "").trim();
-      const password = document.getElementById("loginPassword").value || "";
-      const btn = document.getElementById("loginBtn");
-
-      if (!email || !password) {
-        showLoginAlert("メールアドレスとパスワードを入力してください。");
-        return;
-      }
-
-      if (btn) btn.disabled = true;
-      try {
-        const client = await getSupabaseClient();
-        const { data, error } = await client.auth.signInWithPassword({ email, password });
-        if (error) {
-          showLoginAlert("ログインエラー：" + error.message);
-          return;
-        }
-        enterAppView(data.user);
-      } catch (err) {
-        showLoginAlert(err && err.message ? err.message : "ログイン処理中にエラーが発生しました。");
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    }
-
-    function handleLoginSubmit(e) {
-      if (e) e.preventDefault();
-      performLogin();
-      return false;
-    }
-
-    function handleLoginClick(e) {
-      if (e) e.preventDefault();
-      performLogin();
-    }
-
-    async function handleLogout() {
-      try {
-        if (sbClient) {
-          await sbClient.auth.signOut();
-        }
-      } catch (e) {}
-      enterLoginView();
-    }
-
-    window.addEventListener("DOMContentLoaded", async () => {
-      updateStatusBadge();
-      const { url, key } = getSavedConfig();
-      if (url && key) {
-        try {
-          const client = await getSupabaseClient();
-          const { data } = await client.auth.getSession();
-          if (data && data.session && data.session.user) {
-            enterAppView(data.session.user);
-          }
-        } catch (e) {
-          // 自動セッション復元失敗時はログイン画面のまま待機
-        }
-      }
-    });
-  </script>
-</body>
-</html>
+      const password = document.getElementById("loginP
