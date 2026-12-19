@@ -961,3 +961,128 @@
   </script>
 </body>
 </html>
+<!-- ===== 2. 日報・糊付け・材料メモ ===== -->
+<style>
+  #dr-fab {
+    position: fixed; right: 16px; bottom: 20px; z-index: 900;
+    background: #0f766e; color: #fff; border: none; border-radius: 999px;
+    padding: 12px 18px; font-size: 14px; font-weight: bold;
+    box-shadow: 0 4px 12px rgba(0,0,0,.22); cursor: pointer;
+  }
+  #dr-modal {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(0,0,0,.45); padding: 16px; overflow-y: auto;
+  }
+  #dr-box {
+    max-width: 520px; margin: 20px auto; background: #fff;
+    border-radius: 16px; padding: 16px; font-family: sans-serif;
+  }
+  #dr-box label { display: block; font-size: 12px; font-weight: bold; margin-top: 10px; color: #334155; }
+  #dr-box input, #dr-box textarea {
+    width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 10px;
+    border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px;
+  }
+  .dr-row { display: flex; gap: 8px; margin-top: 14px; }
+  .dr-btn {
+    flex: 1; padding: 10px; border-radius: 8px; border: none;
+    font-weight: bold; font-size: 14px; cursor: pointer;
+  }
+  .dr-save { background: #0f766e; color: #fff; }
+  .dr-close { background: #e2e8f0; color: #1e293b; }
+  #dr-list { margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  .dr-item {
+    background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px;
+    padding: 10px; margin-bottom: 8px; font-size: 13px; line-height: 1.5;
+  }
+</style>
+
+<button id="dr-fab" type="button">＋ 日報・材料メモ</button>
+
+<div id="dr-modal">
+  <div id="dr-box">
+    <h3 style="margin:0 0 8px; font-size:17px;">日報・糊付け・材料メモ</h3>
+    <div id="dr-msg" style="font-size:12px; color:#b91c1c; margin-bottom:4px;"></div>
+
+    <label>日付 *</label>
+    <input id="dr-date" type="date">
+
+    <label>担当職人</label>
+    <input id="dr-worker" type="text" placeholder="例：大谷">
+
+    <label>糊付け状況・配合メモ</label>
+    <textarea id="dr-paste" rows="2" placeholder="例：糊多め、オープンタイム長め、プラゾール等"></textarea>
+
+    <label>材料・クロスメモ</label>
+    <textarea id="dr-material" rows="2" placeholder="例：柄リピート確認、木目向き注意、余剰多め"></textarea>
+
+    <label>作業日報・進捗</label>
+    <textarea id="dr-work" rows="3" placeholder="例：LDK天井完了、明日壁と巾木"></textarea>
+
+    <div class="dr-row">
+      <button id="dr-cancel" class="dr-btn dr-close" type="button">閉じる</button>
+      <button id="dr-submit" class="dr-btn dr-save" type="button">保存する</button>
+    </div>
+
+    <div id="dr-list"><div style="font-size:12px; color:#64748b;">読み込み中...</div></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const modal = document.getElementById('dr-modal');
+  const msg = document.getElementById('dr-msg');
+  const listEl = document.getElementById('dr-list');
+  const getClient = () => window.supabaseClient || window.sb || window._sb || null;
+
+  const esc = (s) => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+  async function loadReports() {
+    const client = getClient();
+    if (!client) { listEl.innerHTML = '<div style="font-size:12px;color:#b91c1c;">Supabase接続が見つかりません（先にログインしてください）</div>'; return; }
+    const { data, error } = await client.from('daily_reports').select('*').order('report_date', { ascending: false }).limit(20);
+    if (error) { listEl.innerHTML = '<div style="font-size:12px;color:#b91c1c;">読込エラー: ' + esc(error.message) + '</div>'; return; }
+    if (!data || !data.length) { listEl.innerHTML = '<div style="font-size:12px;color:#64748b;">まだ日報はありません。</div>'; return; }
+    listEl.innerHTML = data.map(r => `
+      <div class="dr-item">
+        <div><b>${esc(r.report_date)}</b>${r.worker_name ? ' ／ ' + esc(r.worker_name) : ''}</div>
+        ${r.paste_status ? '<div><b>糊:</b> ' + esc(r.paste_status) + '</div>' : ''}
+        ${r.material_memo ? '<div><b>材料:</b> ' + esc(r.material_memo) + '</div>' : ''}
+        ${r.work_report ? '<div><b>日報:</b> ' + esc(r.work_report) + '</div>' : ''}
+      </div>
+    `).join('');
+  }
+
+  document.getElementById('dr-fab').onclick = () => {
+    const d = new Date();
+    document.getElementById('dr-date').value = d.toISOString().slice(0, 10);
+    msg.textContent = '';
+    modal.style.display = 'block';
+    loadReports();
+  };
+  document.getElementById('dr-cancel').onclick = () => modal.style.display = 'none';
+
+  document.getElementById('dr-submit').onclick = async () => {
+    const client = getClient();
+    if (!client) { msg.textContent = 'Supabase接続が見つかりません'; return; }
+    const payload = {
+      report_date: document.getElementById('dr-date').value,
+      worker_name: document.getElementById('dr-worker').value.trim(),
+      paste_status: document.getElementById('dr-paste').value.trim(),
+      material_memo: document.getElementById('dr-material').value.trim(),
+      work_report: document.getElementById('dr-work').value.trim()
+    };
+    if (!payload.report_date) { msg.textContent = '日付を入力してください'; return; }
+    const { data: u } = await client.auth.getUser();
+    if (u && u.user) payload.created_by = u.user.id;
+
+    const { error } = await client.from('daily_reports').insert([payload]);
+    if (error) { msg.textContent = '保存エラー: ' + error.message; return; }
+    msg.style.color = '#0f766e';
+    msg.textContent = '保存しました！';
+    document.getElementById('dr-paste').value = '';
+    document.getElementById('dr-material').value = '';
+    document.getElementById('dr-work').value = '';
+    loadReports();
+  };
+})();
+</script>
